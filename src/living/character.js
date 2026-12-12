@@ -99,13 +99,20 @@ export function character(scene) {
     }
     head.rotation.y = game.headYaw;
     const { anger, flinch } = game.balance;
+    const effort = Math.min(1, (game.reflexes?.held ?? 0) * 4);
+    const falling = game.reflexes?.strength ?? 0;
+    // The grab moves with the body. Project it into the head's own frame,
+    // even when the goblin is hanging upside down.
+    const grip = effort && game.grab.active ? head.worldToLocal(game.grab.anchor()).normalize() : null;
+    const gazeX = grip ? T.MathUtils.lerp(game.lookX, grip.x, effort) : game.lookX;
+    const gazeY = grip ? T.MathUtils.lerp(game.lookY, grip.y, effort) : game.lookY;
     const blink = Math.min(1, Math.abs((game.time + .6) % 3.2 - 1.6) * 11);
     for (const { eye, pupil, brow, side } of eyes) {
-      pupil.position.x = -.024 * side + (game.lookX - game.headYaw) * .05;
-      pupil.position.y = (game.lookY - game.headPitch) * .047;
-      eye.scale.y = Math.max(.074, blink * (1 - game.guard * .35 - flinch * .4 - anger * .2));
-      brow.rotation.z = side * (.22 - .65 * game.guard + .12 * game.taunt + .32 * anger);
-      brow.position.y = .193 + .026 * (game.taunt * side + game.guard) + .048 * game.recoil - .032 * anger;
+      pupil.position.x = -.024 * side + (gazeX - game.headYaw) * .05;
+      pupil.position.y = (gazeY - game.headPitch) * .047;
+      eye.scale.y = Math.max(.074, blink * (1 - game.guard * .35 - flinch * .4 - anger * .2 - effort * .3));
+      brow.rotation.z = side * (.22 - .65 * game.guard + .12 * game.taunt + .32 * (anger + effort) - .56 * falling);
+      brow.position.y = .193 + .026 * (game.taunt * side + game.guard) + .048 * game.recoil - .032 * (anger + effort) + .04 * falling;
     }
     mouth.scale.y = game.mode === 'dynamic' ? .094 : .032 + .036 * game.taunt + .035 * flinch;
     mouth.scale.x = game.mode === 'dynamic' ? .107 : .203;

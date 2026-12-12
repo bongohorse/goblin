@@ -5,6 +5,7 @@ import { ContactGrab } from '../grab.js';
 import { ease, fallenPose, groundedPose, rise, standing, upright } from './motion.js';
 import { Balance, Touch } from './contact.js';
 import { Footwork } from './footwork.js';
+import { RagdollReflexes } from './reflexes.js';
 
 const dt = 1 / 60;
 const length = v => Math.hypot(v.x, v.y, v.z);
@@ -18,12 +19,15 @@ export class LivingGoblin {
     // or invisible boundaries to drag through while getting up.
     this.floor = this.world.createCollider(new R.ColliderDesc(new R.HalfSpace({ x: 0, y: 1, z: 0 })).setFriction(.9));
     this.rig = createGoblinRig(R, this.world);
+    // Reduce joint stretch on impact for this connected island only.
+    this.rig.byId.get('torso').body.setAdditionalSolverIterations(2);
     this.grab = new ContactGrab(this.world, R);
     this.reset();
   }
 
   reset() {
     this.grab.cancel('reset');
+    this.reflexes = null;
     this.touch = null;
     this.balance = new Balance();
     this.headYaw = this.headPitch = 0;
@@ -74,6 +78,7 @@ export class LivingGoblin {
   releasePose() {
     if (this.mode !== 'dynamic') this.setDynamic(true);
     this.mode = 'dynamic';
+    this.reflexes = new RagdollReflexes();
     this.touch = null;
     this.balance = new Balance();
     this.feet.cancel();
@@ -94,7 +99,16 @@ export class LivingGoblin {
   pull(point, now, final = false) {
     const touch = this.touch;
     if (touch) {
-      const amount = point.distanceTo(touch.origin) / touch.resistance;
+      const offset = point.clone().sub(touch.origin);
+      if (this.mode === 'standing') {
+        this.balance.lateral = Math.abs(offset.x) > Math.abs(offset.y) ? offset.x : 0;
+        // A slow pull lets the feet catch up. A flick outruns them.
+        const covered = this.feet.covered(touch);
+        if (offset.x * covered > 0) {
+          offset.x = Math.sign(offset.x) * Math.max(0, Math.abs(offset.x) - Math.abs(covered));
+        }
+      }
+      const amount = offset.length() / touch.resistance;
       this.balance.pull = Math.min(1, amount);
       if (amount < 1) return;
       this.hold(touch.currentHit(), touch.start);
@@ -167,6 +181,7 @@ export class LivingGoblin {
     this.origin.copy(this.recovery.origin);
     this.setDynamic(false);
     this.mode = 'rising';
+    this.reflexes = null;
   }
 
   animate() {
@@ -212,8 +227,10 @@ export class LivingGoblin {
     const tracking = this.mode === 'standing' && this.attention;
     this.headYaw += ((tracking ? .32 * this.lookX : 0) - this.headYaw) * .085;
     this.headPitch += ((tracking ? .18 * this.lookY : 0) - this.headPitch) * .085;
-    if (this.mode === 'dynamic') this.grab.step(dt);
-    else this.animate();
+    if (this.mode === 'dynamic') {
+      if (this.grab.active) this.grab.step(dt);
+      this.reflexes.update(this.rig, this.grab, dt);
+    } else this.animate();
     this.world.step();
     if (this.mode === 'dynamic') this.settle();
   }

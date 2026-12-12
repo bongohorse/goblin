@@ -355,3 +355,148 @@ test('cancellation and reset clear pending grip, a light touch during recovery d
   g.reset();
   assert.ok(!g.touch && !g.balance.catchStep && !g.balance.load && !g.balance.temper);
 });
+
+test('a slow sideways pull lets the leading foot step out and the trailing foot follow', t => {
+  const g = create(t);
+  for (const sign of [-1, 1]) {
+    g.reset();
+    tick(g, 25);
+    const hit = pickHead(g);
+    g.press(hit, g.time);
+    let first = null;
+    const support = new Map();
+    for (let i = 1; i <= 42; i++) {
+      g.pull(hit.point.clone().add(new Vector3(sign * .44 * i / 42, 0, 0)), g.time + 1 / 60);
+      g.step();
+      grounded(g);
+      assert.ok(g.touch && !g.grab.active);
+      for (const [id, side] of [['footL', 1], ['footR', -1]]) {
+        const { body, collider } = g.rig.byId.get(id);
+        if (g.floor.contactCollider(collider, 1).distance < .001) continue;
+        first ??= side;
+        const other = part(g, side === 1 ? 'footR' : 'footL');
+        const edge = vec(worldAnchor(other, { x: .13 * side, y: -.10, z: 0 }));
+        if (!support.has(other)) support.set(other, edge);
+        assert.ok(Math.abs(edge.y) < 1e-5 && edge.distanceTo(support.get(other)) < 1e-5);
+        assert.ok(body.isKinematic());
+      }
+    }
+    assert.equal(first, sign);
+    assert.equal(support.size, 2);
+    // Letting the pointer return to its start must not create a reverse throw.
+    g.pull(hit.point, g.time + 1 / 60, true);
+    g.release(g.time + 1 / 60, push);
+    assert.equal(g.mode, 'standing');
+    assert.ok(Math.abs(pos(g, 'pelvis').x - sign * .28) < .001);
+    assert.ok(Math.abs(pos(g, 'pelvis').z) < .02);
+  }
+});
+
+test('a flick outruns the sidestep and keeps the grip, then free hands reach for it', t => {
+  const g = create(t);
+  tick(g, 25);
+  const hit = pickHead(g);
+  g.press(hit, g.time);
+  const local = vec(g.touch.local);
+  for (let i = 1; i <= 3; i++) {
+    g.pull(hit.point.clone().add(new Vector3(.44 * i / 3, 0, 0)), g.time + 1 / 60);
+    g.step();
+  }
+  assert.ok(g.grab.active && !g.feet.move);
+  assert.ok(g.grab.connection.local.distanceTo(local) < 1e-5);
+  const distance = () => Math.min(...['handL', 'handR'].map(id => pos(g, id).distanceTo(g.grab.anchor())));
+  const before = distance();
+  for (let i = 1; i <= 120; i++) {
+    g.pull(hit.point.clone().add(new Vector3(.44, Math.min(1.6, i * .06), 0)), g.time + 1 / 60);
+    g.step();
+  }
+  assert.ok(distance() < before - .45 && distance() < .6);
+  assert.equal(g.reflexes.strength, 0);
+  g.release(g.time, push);
+  tick(g, 26);
+  assert.ok(g.reflexes.strength > .25);
+  until(g, 'standing');
+  assert.equal(g.reflexes, null);
+  g.hold(pickHead(g), g.time);
+  tick(g, 20);
+  g.reset();
+  assert.ok(!g.reflexes && !g.grab.active && !g.feet.move);
+  assert.equal(g.world.bodies.len(), 15);
+  assert.equal(g.world.impulseJoints.len(), 14);
+});
+
+function bearsLoad(g, id) {
+  let loaded = false;
+  g.world.contactPair(g.floor, g.rig.byId.get(id).collider, manifold => {
+    for (let i = 0; i < manifold.numContacts(); i++) {
+      if (manifold.contactImpulse(i) > 0) loaded = true;
+    }
+  });
+  return loaded;
+}
+
+test('protective reach loads a hand before the head across idle, wave and walking falls', t => {
+  const g = create(t);
+  let cases = 0, saves = 0, gap = 0;
+  for (const phase of [0, 10, 20, 30, 50, 80, 100, 130, 160, 195, 230, 240, 253, 280, 310, 350, 380, 420, 460, 490]) {
+    for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      g.reset();
+      tick(g, phase);
+      g.knock({ body: part(g, 'head'), point: pos(g, 'head') }, new Vector3(x, 0, z));
+      let hand = Infinity, head = Infinity;
+      for (let i = 0; i < 600 && g.mode === 'dynamic'; i++) {
+        g.step();
+        if (hand === Infinity && (bearsLoad(g, 'handL') || bearsLoad(g, 'handR'))) hand = i;
+        if (head === Infinity && bearsLoad(g, 'head')) head = i;
+        for (const { spec } of g.rig.joints.values()) {
+          const a = worldAnchor(part(g, spec.parent), spec.anchorA);
+          const b = worldAnchor(part(g, spec.child), spec.anchorB);
+          gap = Math.max(gap, vec(a).distanceTo(b));
+        }
+      }
+      cases++;
+      if (hand < head) saves++;
+      assert.equal(g.mode, 'rising', 'settle after ' + [phase, x, z]);
+    }
+  }
+  t.diagnostic(`${saves}/${cases} hands first, worst joint gap ${gap.toFixed(4)} m`);
+  assert.ok(saves >= .9 * cases);
+  assert.ok(gap < .04);
+});
+
+test('reflex impulses move the limbs without adding net linear momentum', t => {
+  const g = create(t);
+  const momentum = () => {
+    const total = new Vector3();
+    for (const { body } of g.rig.byId.values()) total.addScaledVector(body.linvel(), body.mass());
+    return total;
+  };
+  const react = () => {
+    const before = momentum();
+    const hand = vec(part(g, 'handR').linvel());
+    g.reflexes.update(g.rig, g.grab, 1 / 60);
+    assert.ok(hand.distanceTo(part(g, 'handR').linvel()) > .001);
+    assert.ok(momentum().distanceTo(before) < 1e-5);
+  };
+  g.hold(pickHead(g), g.time);
+  tick(g, 14);
+  react();
+  g.reset();
+  g.knock(pickHead(g), push);
+  tick(g, 12);
+  react();
+});
+
+test('sidesteps and subsequent dodges share the same lateral bounds', t => {
+  const g = create(t);
+  const hit = pickHead(g);
+  g.press(hit, g.time);
+  g.pull(hit.point.clone().add(new Vector3(.2, 0, 0)), g.time + .04, true);
+  g.release(g.time + .04, push);
+  tick(g, 35);
+  assert.ok(Math.abs(pos(g, 'pelvis').x - .28) < .001);
+  g.notice({ x: -.6, y: 0, near: true });
+  waitForMove(g, 'dodge');
+  tick(g, 40);
+  assert.ok(Math.abs(pos(g, 'pelvis').x - .74) < .001);
+});

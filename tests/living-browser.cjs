@@ -81,7 +81,7 @@ async function main() {
       await page.waitForFunction(() => livingDiagnostics().recoil > .4);
       await page.waitForFunction(() => livingDiagnostics().recoil === 0);
       await page.waitForFunction(() => livingDiagnostics().movement === 'retreat' && livingDiagnostics().pelvis.z < .7);
-      const hit = await head();
+      let hit = await head();
       const session = touch && await page.context().newCDPSession(page);
       const finger = (type, dx) => session.send('Input.dispatchTouchEvent', {
         type, touchPoints: type === 'touchEnd' ? [] : [{ x: hit.x + dx, y: hit.y, id: 1 }]
@@ -102,10 +102,11 @@ async function main() {
       if (touch) await finger('touchMove', -90);
       else await page.mouse.move(hit.x - 100, hit.y, { steps: 4 });
       assert.equal((await state()).held, true);
+      await page.waitForFunction(() => livingDiagnostics().resisting);
       if (touch) await finger('touchEnd');
       else await page.mouse.up();
       assert.equal((await state()).held, false);
-      await page.waitForFunction(() => livingDiagnostics().mode === 'dynamic');
+      await page.waitForFunction(() => livingDiagnostics().fallReach > .15);
       await page.waitForFunction(() => livingDiagnostics().mode === 'rising');
       if (!touch) {
         const p = await head();
@@ -145,6 +146,31 @@ async function main() {
         requestAnimationFrame(sample);
       }));
       console.log({ browser: browser.version(), url, backend, viewport, touch, start, finalRatio: (await state()).pixelRatio, medianMs: frames[30], p95Ms: frames[57] });
+      await page.locator('#reset').click();
+      const fresh = await state();
+      hit = fresh.head;
+      const dx = (touch ? -1 : 1) * scale(fresh);
+      if (touch) {
+        await finger('touchStart', 0);
+        await finger('touchMove', dx * .16);
+      } else {
+        await page.mouse.move(hit.x, hit.y);
+        await page.mouse.down();
+        await page.mouse.move(hit.x + dx * .16, hit.y);
+      }
+      await page.waitForFunction(() => livingDiagnostics().movement === 'sidestep');
+      await page.waitForFunction(() => !livingDiagnostics().movement);
+      if (touch) {
+        await finger('touchMove', dx * .34);
+        await finger('touchEnd');
+      } else {
+        await page.mouse.move(hit.x + dx * .34, hit.y);
+        await page.mouse.up();
+      }
+      const saved = await state();
+      assert.equal(saved.mode, 'standing');
+      assert.ok(!saved.held && !saved.touching && !saved.cycles);
+      assert.ok(saved.pelvis.x * Math.sign(dx) > .25 && Math.abs(saved.pelvis.z) < .05);
       await page.close();
       assert.deepEqual(errors, []);
     }

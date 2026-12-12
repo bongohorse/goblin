@@ -23,7 +23,7 @@ export class Footwork {
 
   stopWalking() {
     const m = this.move;
-    if (!m || m.kind === 'dodge') return;
+    if (!m || m.kind === 'dodge' || m.kind === 'sidestep') return;
     // Finish the live swing and close the stance. Keep its original timing
     // and destination so a feint cannot change an airborne foot's position.
     const steps = Math.floor(m.steps * m.t) + 2;
@@ -44,9 +44,20 @@ export class Footwork {
       this.move = null;
       this.ready = time + (m.kind === 'dodge' || wary || game.balance.anger > .5 ? .35 : 1.25);
     }
-    if (nudged !== null || game.touch) return null;
+    if (nudged !== null) return null;
     const dx = origin.x - this.home.x;
     const dz = origin.z - this.home.z;
+    const { lateral, catchStep } = game.balance;
+    if (catchStep && Math.abs(lateral) >= .11) {
+      game.balance.catchStep = false;
+      const shift = MathUtils.clamp(dx + Math.sign(lateral) * .28, -side, side) - dx;
+      if (Math.abs(shift) > .05) {
+        const step = this.begin('sidestep', time, origin, shift, 0);
+        if (game.touch) game.touch.step = step;
+        return step;
+      }
+    }
+    if (game.touch) return null;
     if (game.balance.catchStep) {
       game.balance.catchStep = false;
       this.ready = time + 1.25;
@@ -61,7 +72,7 @@ export class Footwork {
       this.danger = null;
       if (age < .85 && dx * away < side - .01) {
         this.dodgeReady = time + 1.65;
-        return this.begin('dodge', time, origin, away * side, 0);
+        return this.begin('dodge', time, origin, MathUtils.clamp(dx + away * side, -side, side) - dx, 0);
       }
     }
     if (time < this.ready) return null;
@@ -72,10 +83,15 @@ export class Footwork {
     return null;
   }
 
+  covered(touch) {
+    const m = touch.step;
+    return m ? (m.to.x - m.from.x) * MathUtils.smoothstep(m.t, 0, 1) : 0;
+  }
+
   begin(kind, time, origin, dx, dz) {
     const steps = 1 + Math.round(Math.abs(dz) / stride);
     // Use whole physics ticks so the exact handover between feet is sampled.
-    const duration = dx ? .58 : steps * (dz < 0 ? 16 : 21) / 60;
+    const duration = kind === 'sidestep' ? 28 / 60 : dx ? .58 : steps * (dz < 0 ? 16 : 21) / 60;
     this.move = { kind, start: time, t: 0, duration, steps, from: origin.clone(),
       to: origin.clone().add(new Vector3(dx, 0, dz)) };
     return this.move;

@@ -23,6 +23,8 @@ Open [Living Goblin](http://localhost:5174/living/) or select **Try Living Gobli
 
 Move the mouse around him. His eyes lead and his head follows. Tap a body part once and watch him flinch and step back to catch himself. Hold with a small movement and he braces. A few pokes can make him stand his ground and come closer. Tap rapidly to overwhelm his balance, or pull firmly and release to throw. After a fall he guards his face and retreats from the spot where he landed.
 
+Try pulling slowly sideways. He steps with the pull and brings his other foot in. Move the same distance quickly and you can catch him mid-step. Lift him by the head and watch his hands reach for your grip. When you let go, he tries to break his fall.
+
 This standalone prototype combines assisted poses and get-up with dynamic Rapier falls. The original timed sandbox is still available from **Start game**. See [motion ownership](docs/development/gameplay-first.md#current-implementation). Append `?debug` to the new route for read-only `window.livingDiagnostics()` snapshots.
 
 ## Browser checks
