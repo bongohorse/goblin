@@ -19,15 +19,19 @@ Prefer the **least complicated reliable implementation** that yields good player
 
 ## Current implementation
 
-The normal build contains two playable entries sharing the [15-body rig](goblin-rig-contract.md). The timed arena (`src/main.js`) retains dynamic physics. The [Living Goblin prototype](../../src/living/goblin.js) runs in its own empty clearing at `/living/`. Its controller uses the following handoff for rig v1, with no imported clips, joint motors or IK.
+The normal build contains two playable entries sharing the [15-body rig](goblin-rig-contract.md). The timed arena (`src/main.js`) retains dynamic physics. The [Living Goblin prototype](../../src/living/goblin.js) runs in its own empty clearing at `/living/`. Its controller uses the following handoff for rig v1, with procedural poses and leg IK. It uses no imported clips or joint motors.
 
 | State | Owner and transition |
 | --- | --- |
 | Standing | Procedural local joint rotations place the soles on the plane. Rapier position-based kinematics follow the next pose at 60 Hz. Breathing, alternating waves, attention, the protective gesture and Nudge are authored. |
+| Walking | [Footwork](../../src/living/footwork.js) chooses an approach after the greeting and a retreat after a nudge or get-up. [Leg IK](../../src/living/motion.js) solves two 40 cm segments per leg against alternating ankle targets. The steps take 21 ticks forward and 16 backward. The controller places the feet on the level plane and banks the upper body over the support side. |
+| Dodging | A fresh pointer approach or tap beside the face can trigger a short lateral hop after closing a live stride. The 1.65 s cooldown and lateral limits apply only to assisted movement. A direct grab interrupts immediately, including in flight. |
 | Press or tap | The nearest rig collider is picked directly, including kinematic parts. Every body switches to dynamic at its current pose and velocity before the existing ContactGrab attaches. A short stationary release cancels the spring and applies a point impulse. Drag release uses the existing throw logic. |
 | Held or falling | Rapier controls the same bodies, colliders and joints. Holding prevents recovery. After release the controller requires floor contact and 0.42 s of quiet motion. |
 | Rising | The settled pelvis and relative joint rotations seed a 1.65 s kinematic transition through a front or back brace and squat. The lowest collider sets floor clearance. A new press can interrupt any step. Only a completed rise increments the counter and starts eight seconds of caution. |
 | Reset | Cancel the grip, restore the initial kinematic pose, zero velocities and clear memory and the counter. Pause retains the pose and cancels input. |
+
+After each recovery the new landing site anchors the next movement. The assisted range extends 0.96 m forward, 0.72 m back and 0.74 m to either side. The camera holds this reference during steps, follows partway sideways on narrow screens and tracks the released ragdoll. The read-only `livingDiagnostics()` snapshot reports `movement` under the upright `standing` mode. Check both support contact and grip velocity with `node --test tests/living-goblin.test.js`.
 
 Three.js reads the body transforms. Eye, brow and mouth animation stays local to the head. This scene has an infinite level floor with distant decorative scenery. Its recovery assumes free space around the body. Before reusing it in the arena, check clearance against obstacles and define how moving props interrupt assisted poses. The historical [Playground](goblin-playground.md) has its own controller.
 

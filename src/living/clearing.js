@@ -145,9 +145,17 @@ export function clearing(canvas, game) {
     const head = game.rig.byId.get('head').body.translation();
     target.copy(pelvis).lerp(head, .34);
     target.y = Math.max(.96, target.y - .06);
+    // Keep a stable viewpoint during footwork. Follow the ragdoll after
+    // release, then frame the next bout around the new landing site.
+    if (game.mode === 'standing') {
+      const follow = 1 - T.MathUtils.smoothstep(camera.aspect, .45, .87);
+      target.x = T.MathUtils.lerp(game.feet.home.x, pelvis.x, .62 * follow);
+      target.z = game.feet.home.z;
+      target.y = 1.33;
+    }
     if (snap) focus.copy(target);
     else if (!game.grab.active) focus.lerp(target, 1 - Math.exp(-7 * delta));
-    const distance = Math.max(6.45, 4.1 / camera.aspect);
+    const distance = Math.max(7.62, 4.78 / camera.aspect);
     camera.position.copy(focus).add(new T.Vector3(0, distance * .185, distance));
     camera.lookAt(focus);
     scenery(focus, game.time);

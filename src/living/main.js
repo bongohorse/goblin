@@ -10,6 +10,8 @@ function start() {
   const pause = document.querySelector('#pause');
   const nudge = document.querySelector('#nudge');
   const count = document.querySelector('#count b');
+  const controls = document.querySelector('#controls');
+  const feint = document.querySelector('#feint');
   const game = new LivingGoblin();
   const view = clearing(canvas, game);
   const clock = new FixedClock();
@@ -21,15 +23,20 @@ function start() {
     return { x: (1 + p.x) * innerWidth / 2, y: (1 - p.y) * innerHeight / 2 };
   }
 
-  function aim(event) {
-    const { clientX: x, clientY: y } = event;
+  function attention(x, y) {
     const head = project('head');
     const scale = Math.max(32, project('pelvis').y - head.y);
     const clamp = n => Math.max(-1, Math.min(1, n));
-    game.attention = {
+    return {
+      screenX: x, screenY: y,
       x: clamp((x - head.x) / scale), y: clamp((head.y - y) / scale),
       near: Math.hypot(x - head.x, y - head.y) < scale * .85
     };
+  }
+
+  function aim(event) {
+    const { clientX: x, clientY: y } = event;
+    game.notice(attention(x, y));
     raycaster.setFromCamera(new Vector2(2 * x / innerWidth - 1, 1 - 2 * y / innerHeight), view.camera);
     return raycaster.ray;
   }
@@ -45,7 +52,12 @@ function start() {
     if (paused || pointer || event.button !== 0 || !event.isPrimary) return;
     const ray = aim(event);
     const hit = game.pick(ray.origin, ray.direction);
-    if (!hit || !game.hold(hit, event.timeStamp / 1000)) return;
+    if (!hit) {
+      // A missed touch beside the face is a feint, with no hover to clear it.
+      if (event.pointerType === 'touch') game.attention = null;
+      return;
+    }
+    if (!game.hold(hit, event.timeStamp / 1000)) return;
     const plane = new Plane().setFromNormalAndCoplanarPoint(view.camera.getWorldDirection(new Vector3()), hit.point);
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, plane, start: event.timeStamp, dragged: false };
     canvas.setPointerCapture(pointer.id);
@@ -53,6 +65,7 @@ function start() {
 
   function move(event, final = false) {
     if (paused || !event.isPrimary || (pointer && event.pointerId !== pointer.id)) return;
+    if (!pointer && event.pointerType === 'touch') return;
     const ray = aim(event);
     if (!pointer) return;
     pointer.dragged ||= Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 7;
@@ -76,7 +89,16 @@ function start() {
 
   function draw(delta, snap = false) {
     view.draw(delta, snap);
+    // Keep his gaze on a stationary cursor when he steps out of the way.
+    // Reprojection alone must never trigger another dodge.
+    if (game.attention && game.mode === 'standing') {
+      game.attention = attention(game.attention.screenX, game.attention.screenY);
+    }
     nudge.disabled = paused || game.mode !== 'standing' || game.nudged !== null;
+    const hint = game.mode === 'standing' && !game.wary && !game.feet.move &&
+      game.idle > 5.6 && game.idle < 9 && game.feet.dodgeReady === 0;
+    controls.hidden = hint;
+    feint.hidden = !hint;
     if (count.textContent !== String(game.cycles)) count.textContent = game.cycles;
   }
 
@@ -123,7 +145,9 @@ function start() {
   if (new URLSearchParams(location.search).has('debug')) {
     window.livingDiagnostics = () => ({
       mode: game.mode, cycles: game.cycles, held: game.grab.active, time: game.time, paused,
-      head: project('head'), guard: game.guard, taunt: game.taunt, recoil: game.recoil,
+      movement: game.feet.move?.kind ?? null,
+      pelvis: game.rig.byId.get('pelvis').body.translation(),
+      head: project('head'), hips: project('pelvis'), guard: game.guard, taunt: game.taunt, recoil: game.recoil,
       bodies: game.world.bodies.len(), joints: game.world.impulseJoints.len(),
       pixelRatio: canvas.width / innerWidth, ...view.stats.memory, calls: view.stats.render.calls, triangles: view.stats.render.triangles
     });

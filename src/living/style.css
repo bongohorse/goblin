@@ -18,7 +18,7 @@ button:enabled:hover, a:hover { background: #294d55 }
 button:enabled:active, a:active { transform: translateY(2px) }
 button:disabled { opacity: .5; cursor: default }
 svg { width: 22px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round }
-#count { padding: 10px 18px; font-size: 15px; font-variant-numeric: tabular-nums }
+#count { white-space: nowrap; padding: 10px 18px; font-size: 15px; font-variant-numeric: tabular-nums }
 b, span { color: #beff76 }
 footer { bottom: max(22px, env(safe-area-inset-bottom)); width: fit-content; margin: auto; padding: 6px 6px 6px 22px; border-radius: 32px; gap: 20px; font-size: 15px }
 span { margin: 0 4px }
@@ -33,6 +33,11 @@ span { margin: 0 4px }
   #count { font-size: 12px; padding: 8px }
   footer { font-size: 12px; bottom: max(6px,env(safe-area-inset-bottom)); padding: 3px 3px 3px 14px; gap: 10px }
   #nudge { padding: 0 14px }
+}
+@media (max-width: 380px) {
+  h1 { font-size: 15px; margin-left: 0 }
+  small { font-size: 7px; letter-spacing: .4px }
+  #count { font-size: 11px; padding: 6px }
 }
 @media (max-height: 500px) and (orientation: landscape) {
   footer { margin-right: 0; flex-direction: column-reverse; background: none; border: 0; box-shadow: none; width: 112px; text-align: center; text-shadow: 0 1px 5px #000; gap: 6px }

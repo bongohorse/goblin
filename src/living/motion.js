@@ -1,4 +1,5 @@
 import { Quaternion, Vector3 } from 'three';
+import { strides } from './footwork.js';
 import { RIG_JOINTS, RIG_PARTS } from '../goblin-rig.js';
 
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
@@ -30,10 +31,10 @@ function pose(lean, bend, neck, knee, arms) {
   return local;
 }
 
-export function standing({ time, idle, lookY, guard, taunt, recoil }) {
+export function standing({ time, idle, lookY, guard, taunt, recoil }, crouch = 0) {
   const breath = Math.sin(time * 3);
   return pose(-.14 * recoil, .05 + .04 * breath + .16 * guard - .14 * recoil,
-    -.07 - .22 * lookY - .1 * taunt, .22 + .07 * breath + .32 * guard + .38 * recoil,
+    -.07 - .22 * lookY - .1 * taunt, .22 + .07 * breath + .32 * guard + .38 * recoil + crouch,
     side => {
       const wave = side === (idle % 10.4 < 5.2 ? 1 : -1) ? taunt : 0;
       return [
@@ -43,6 +44,58 @@ export function standing({ time, idle, lookY, guard, taunt, recoil }) {
         side * 1.02 * wave
       ];
     });
+}
+
+// Two equal 40 cm links on rig v1. Solve each knee from the ankle
+// target. The supporting ankle stays over its contact patch. The swing
+// foot can point down once the ankle reaches its flexion limit.
+function walk(game, move) {
+  const { swing, planted, moving, z, lift } = strides(move);
+  const local = standing(game);
+  const weight = ease(move.t * move.steps) * ease((1 - move.t) * move.steps);
+  const restHeight = .8 * local.kneeL.w; // cos(half knee angle) on the X hinge
+  const height = restHeight + weight * (.774 + .009 * lift - restHeight);
+  // Bank toward the support side around its hip, not around the root.
+  const stanceX = swing === 'L' ? -.16 : .16;
+  const bank = -.05 * Math.sign(stanceX) * lift;
+  local.pelvis.premultiply(roll(bank));
+  const hip = new Vector3(stanceX, -.1, 0).applyQuaternion(local.pelvis);
+  for (const id of ['L', 'R']) {
+    const free = id === swing;
+    const dz = (free ? moving : planted) - z;
+    const length = height - (free ? .122 * lift : 0);
+    const bend = Math.acos(Math.min(1, Math.hypot(length, dz) / .8));
+    const angle = -Math.atan2(dz, length);
+    local['hip' + id] = local.pelvis.clone().invert().multiply(pitch(angle - bend));
+    local['knee' + id] = pitch(2 * bend);
+    local['ankle' + id] = pitch(Math.max(-.4, -angle - bend));
+    local['shoulder' + id].multiply(pitch(dz * 2.5 * (1 - game.guard)));
+  }
+  local.spine.multiply(pitch(Math.sign(move.to.z - move.from.z) * weight * .046));
+  return groundedPose(local, new Vector3(move.from.x + stanceX - hip.x, 0, z - hip.z), 0);
+}
+
+function dodge(game, move) {
+  const t = move.t;
+  const flight = Math.max(0, Math.min(1, (t - .22) / .51));
+  const takeoff = ease(t / .12) * ease((.22 - t) / .1);
+  const landing = ease((t - .73) / .11) * ease((1 - t) / .16);
+  const arc = 4 * flight * (1 - flight);
+  const local = standing(game, .72 * (takeoff + landing) + .4 * arc);
+  const center = move.from.clone().lerp(move.to, flight);
+  const attitude = Math.sign(move.to.x - move.from.x) * arc;
+  local.shoulderL.premultiply(roll(.38 * arc - .22 * attitude));
+  local.shoulderR.premultiply(roll(-.38 * arc - .22 * attitude));
+  const parts = groundedPose(local, center);
+  // Ballistic flight between the push-off and landing poses.
+  const height = 9.81 * (move.duration * .51) ** 2 * arc / 8;
+  for (const { position } of Object.values(parts)) position.y += height;
+  return parts;
+}
+
+export function upright(game, move) {
+  if (!move) return groundedPose(standing(game), game.origin);
+  return move.kind === 'dodge' ? dodge(game, move) : walk(game, move);
 }
 
 export function fallenPose(rig) {
