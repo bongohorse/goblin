@@ -5,14 +5,14 @@ import {createHash} from 'node:crypto';
 const ROOT = 'docs/research/standing-lab/smalltilt79/';
 const FROZEN_ROOT = ROOT + 'frozen-inputs/';
 const previouslyFrozen = new Set(['package.json', 'package-lock.json', 'scripts/smalltilt79-reader.mjs']);
-const reviewedInputs = new Set(['scripts/setup-dev.sh', 'index.html', 'src/main.js', 'src/rig-debug.js', 'src/style.css', 'tests/browser-smoke.cjs', 'tests/g2-browser.cjs', 'labs/standing/index.html', 'src/labs/standing/browser.js', 'src/labs/standing/style.css']);
+const reviewedInputs = new Set(['vite.config.js', 'scripts/setup-dev.sh', 'index.html', 'src/main.js', 'src/rig-debug.js', 'src/style.css', 'tests/browser-smoke.cjs', 'tests/g2-browser.cjs', 'labs/standing/index.html', 'src/labs/standing/browser.js', 'src/labs/standing/style.css']);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const reviewed = JSON.parse(fs.readFileSync(new URL('./smalltilt79-feedback-compatibility.json', import.meta.url)));
 
 // These are NEW, explicit current-code review pins, never replacements for the
 // historical pins. Any later UI/helper edit requires a new scoped source review.
 function assertReviewedFeedback(read) {
-  assert.deepEqual(Object.keys(reviewed.files).sort(), [...reviewedInputs, 'scripts/check-node.mjs', 'src/labs/standing/feedback.js'].sort());
+  assert.deepEqual(Object.keys(reviewed.files).sort(), [...reviewedInputs, 'tests/production-server.cjs', 'scripts/check-node.mjs', 'src/labs/standing/feedback.js'].sort());
   for (const [path, expected] of Object.entries(reviewed.files))
     assert.equal(hash(read(path)), expected, path + ' outside reviewed feedback boundary');
 }
