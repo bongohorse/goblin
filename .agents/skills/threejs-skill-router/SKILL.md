@@ -9,7 +9,7 @@ Use only the Three.js expertise that materially changes the requested result.
 
 ## Version gate first
 
-The project declares `three ^0.186.1`. The official `mrdoob/three.js` `dev` branch can differ from the installed release.
+The project declares `three ^0.187.0`. The official `mrdoob/three.js` `dev` branch can differ from the installed release.
 
 Before implementation:
 1. read `package.json` and lockfile if present
