@@ -3,10 +3,9 @@ import { strides } from './footwork.js';
 import { RIG_JOINTS, RIG_PARTS } from '../goblin-rig.js';
 
 const X = new Vector3(1, 0, 0), Y = new Vector3(0, 1, 0), Z = new Vector3(0, 0, 1);
-const pitch = angle => new Quaternion().setFromAxisAngle(X, angle);
-const roll = angle => new Quaternion().setFromAxisAngle(Z, angle);
+export const pitch = angle => new Quaternion().setFromAxisAngle(X, angle);
+export const roll = angle => new Quaternion().setFromAxisAngle(Z, angle);
 const vector = v => new Vector3().copy(v);
-const rotation = body => new Quaternion().copy(body.rotation());
 export function ease(t) {
   t = Math.max(0, Math.min(1, t));
   return t * t * (3 - 2 * t);
@@ -14,7 +13,7 @@ export function ease(t) {
 
 // All pose rotations are local to the joint, except the pelvis. Respect the
 // rig's X hinges. The spherical head visual handles yaw about its center.
-function pose(lean, bend, neck, knee, arms) {
+export function pose(lean, bend, neck, knee, arms) {
   const local = { pelvis: pitch(lean), spine: pitch(bend), neck: pitch(neck) };
   for (const [id, side] of [['L', 1], ['R', -1]]) {
     const [spread, lift, curl, twist = 0] = arms(side);
@@ -133,34 +132,6 @@ export function upright(game, move) {
   return move.kind === 'dodge' ? dodge(game, move) : walk(game, move);
 }
 
-export function fallenPose(rig) {
-  const pelvis = rig.byId.get('pelvis').body;
-  const local = { pelvis: rotation(pelvis) };
-  for (const { id, parent, child } of RIG_JOINTS) {
-    local[id] = rotation(rig.byId.get(parent).body).invert().multiply(rotation(rig.byId.get(child).body));
-  }
-  const prone = Z.clone().applyQuaternion(rotation(rig.byId.get('torso').body)).y < 0;
-  return { local, prone, origin: vector(pelvis.translation()) };
-}
-
-function blend(a, b, t) {
-  const result = {};
-  for (const key of Object.keys(a)) result[key] = a[key].clone().slerp(b[key], t);
-  return result;
-}
-
-export function rise(start, t, idle) {
-  // Belly down: push off the ground. Back down: curl up into a sitting pose.
-  // Both routes gather the feet, then extend the knees over planted soles.
-  const brace = start.prone
-    ? pose(.94, .16, -.37, 1.94, () => [.32, 1.02, .38])
-    : pose(-.46, .29, .39, 1.54, () => [.55, -.25, .48]);
-  const squat = pose(.46, .18, -.35, 1.68, () => [.38, 1.18, .24]);
-  if (t < .42) return blend(start.local, brace, ease(t / .42));
-  if (t < .65) return blend(brace, squat, ease((t - .42) / .23));
-  return blend(squat, idle, ease((t - .65) / .35));
-}
-
 // Exact vertical support extent for the three collider shapes in rig v1.
 function bottom(shape, position, q) {
   const up = Y.clone().applyQuaternion(q.clone().invert());
@@ -171,7 +142,7 @@ function bottom(shape, position, q) {
   return position.y - shape.radius - (shape.half ?? 0) * Math.abs(up.y);
 }
 
-export function groundedPose(local, origin, plant = 1) {
+export function groundedPose(local, origin, plant = 1, foot = 'footL') {
   const parts = { pelvis: { position: new Vector3(), q: local.pelvis } };
   for (const { parent, child, id, anchorA, anchorB } of RIG_JOINTS) {
     const a = parts[parent], q = a.q.clone().multiply(local[id]);
@@ -184,7 +155,7 @@ export function groundedPose(local, origin, plant = 1) {
     const { position, q } = parts[id];
     floor = Math.min(floor, bottom(shape, position, q));
   }
-  const shift = new Vector3(origin.x, -floor, origin.z + plant * (.08 - parts.footL.position.z));
+  const shift = new Vector3(origin.x, -floor, origin.z + plant * (.08 - parts[foot].position.z));
   for (const { position } of Object.values(parts)) position.add(shift);
   return parts;
 }

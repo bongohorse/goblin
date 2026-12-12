@@ -2,7 +2,8 @@ import R from '@dimforge/rapier3d-compat';
 import { Vector3 } from 'three';
 import { createGoblinRig } from '../goblin-rig.js';
 import { ContactGrab } from '../grab.js';
-import { ease, fallenPose, groundedPose, rise, standing, upright } from './motion.js';
+import { ease, groundedPose, standing, upright } from './motion.js';
+import { planRecovery, recoveryProgress, rise } from './recovery.js';
 import { Balance, Touch } from './contact.js';
 import { Footwork } from './footwork.js';
 import { RagdollReflexes } from './reflexes.js';
@@ -58,7 +59,11 @@ export class LivingGoblin {
         body.setAngvel(new Vector3(), true);
       }
       body.setNextKinematicTranslation(position);
-      body.setNextKinematicRotation(q);
+      // When crossing pose boundaries, Rapier can infer a fast spin
+      // from equivalent rotations q and -q. Keep the nearest sign.
+      const prev = body.rotation();
+      const flip = q.x * prev.x + q.y * prev.y + q.z * prev.z + q.w * prev.w < 0;
+      body.setNextKinematicRotation(flip ? { x: -q.x, y: -q.y, z: -q.z, w: -q.w } : q);
     }
   }
 
@@ -177,7 +182,7 @@ export class LivingGoblin {
     }
     this.quiet = grounded ? this.quiet + dt : 0;
     if (this.quiet < .42) return;
-    this.recovery = { ...fallenPose(this.rig), start: this.time };
+    this.recovery = planRecovery(this);
     this.origin.copy(this.recovery.origin);
     this.setDynamic(false);
     this.mode = 'rising';
@@ -207,8 +212,8 @@ export class LivingGoblin {
     if (active) return this.drive(upright(this, move));
     const idle = standing(this);
 
-    const t = (this.time - this.recovery.start) / 1.65;
-    this.drive(groundedPose(rise(this.recovery, t, idle), this.origin, ease((t - .2) / .45)));
+    const t = this.riseProgress;
+    this.drive(rise(this.recovery, t, idle));
     if (t >= 1) {
       this.mode = 'standing';
       this.recovery = null;
@@ -217,6 +222,10 @@ export class LivingGoblin {
       this.wary = 8;
       this.idle = 0;
     }
+  }
+
+  get riseProgress() {
+    return this.recovery ? recoveryProgress(this.recovery, this.time) : 0;
   }
 
   step() {

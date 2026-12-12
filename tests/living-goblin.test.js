@@ -4,6 +4,7 @@ import R from '@dimforge/rapier3d-compat';
 import { Scene, Vector3 } from 'three';
 import { character } from '../src/living/character.js';
 import { LivingGoblin } from '../src/living/goblin.js';
+import { planRecovery } from '../src/living/recovery.js';
 import { worldAnchor } from '../src/goblin-rig.js';
 
 await R.init();
@@ -64,7 +65,7 @@ test('spontaneous wave, tracking and assisted nudge leave feet planted', t => {
   assert.equal(g.cycles, 0);
 });
 
-test('three unreset falls cover both recovery paths, guard memory and grounded joint poses', t => {
+test('three unreset falls cover both torso orientations, guard memory and grounded joint poses', t => {
   const g = create(t), sides = new Set();
   for (const direction of [-1, 1, -1]) {
     tick(g, 120);
@@ -76,7 +77,7 @@ test('three unreset falls cover both recovery paths, guard memory and grounded j
     sides.add(g.recovery.prone);
     const here = pos(g, 'pelvis');
     assert.ok(pos(g, 'head').y < .55, 'head reached the ground, including kneeling falls');
-    for (let i = 0; g.mode === 'rising' && i < 120; i++) {
+    for (let i = 0; g.mode === 'rising' && i < 138; i++) {
       g.step();
       grounded(g);
     }
@@ -499,4 +500,95 @@ test('sidesteps and subsequent dodges share the same lateral bounds', t => {
   waitForMove(g, 'dodge');
   tick(g, 40);
   assert.ok(Math.abs(pos(g, 'pelvis').x - .74) < .001);
+});
+
+function startRecovery(t, frame, x, z) {
+  const g = create(t);
+  g.reset();
+  tick(g, frame);
+  g.knock({ body: part(g, 'head'), point: pos(g, 'head') }, new Vector3(x, 0, z));
+  until(g, 'rising');
+  return g;
+}
+
+test('recovery uses the loaded palm, plants the opposite boot and brings the other boot in', t => {
+  const cases = [[0, 1, 0], [50, -1, 0], [0, 0, 1], [0, 0, -1], [310, -1, 0]];
+  const routes = new Set(), arms = new Set();
+  for (const input of cases) {
+    const g = startRecovery(t, ...input);
+    const { route, arm, foot, palm, load, origin } = g.recovery;
+    routes.add(route);
+    arms.add(arm);
+    const opposite = arm === 'L' ? 'R' : 'L';
+    assert.equal(foot, 'foot' + opposite);
+    assert.ok(bearsLoad(g, 'hand' + arm));
+    assert.ok(load[arm] >= load[opposite] && load[arm] > 0);
+    const gap = id => g.floor.contactCollider(g.rig.byId.get(id).collider, 4).distance;
+    const planted = origin.clone().add(new Vector3(arm === 'L' ? -.16 : .16, 0, .08));
+    planted.y = .10;
+    const initial = new Map([...g.rig.byId.keys()].map(id => [id, pos(g, id)]));
+    let supported = 0, both = 0;
+    for (let i = 0; i < 138 && g.mode === 'rising'; i++) {
+      g.step();
+      grounded(g);
+      for (const [id, { body }] of g.rig.byId) {
+        if (!i) assert.ok(initial.get(id).distanceTo(body.translation()) < .02, id);
+        assert.ok(vec(body.angvel()).length() < 15, 'no rotation spike at ' + id);
+      }
+      if (g.riseProgress < .46) continue;
+      assert.ok(pos(g, foot).distanceTo(planted) < 1e-5);
+      if (g.riseProgress < .64) {
+        assert.ok(pos(g, 'hand' + arm).distanceTo(palm) < 1e-5);
+        assert.ok(Math.abs(gap('hand' + arm)) < 1e-5);
+        assert.ok(gap('foot' + arm) > .03);
+        supported++;
+      }
+      if (g.riseProgress >= .81) {
+        assert.ok(Math.abs(gap('foot' + arm)) < 1e-5);
+        assert.ok(gap('hand' + arm) > .1);
+        both++;
+      }
+    }
+    assert.ok(supported >= 20 && both >= 20);
+    assert.equal(g.mode, 'standing');
+    assert.equal(g.cycles, 1);
+    assert.equal(g.recovery, null);
+  }
+  assert.deepEqual(routes, new Set(['front', 'back', 'left', 'right']));
+  assert.equal(arms.size, 2);
+});
+
+test('with neither hand loaded the lower hand becomes the support candidate', t => {
+  const g = create(t);
+  for (const [frame, arm] of [[140, 'R'], [450, 'L']]) {
+    g.reset();
+    tick(g, frame);
+    const plan = planRecovery(g);
+    assert.deepEqual(plan.load, { L: 0, R: 0 });
+    assert.equal(plan.arm, arm);
+  }
+});
+
+test('a fresh grip during palm support inherits the pose, cancels the rise and can be reset', t => {
+  const g = startRecovery(t, 0, 1, 0);
+  tick(g, 65);
+  const hand = part(g, 'hand' + g.recovery.arm);
+  assert.ok(vec(hand.translation()).distanceTo(g.recovery.palm) < 1e-5);
+  const head = part(g, 'head'), point = vec(head.translation()), velocity = vec(head.linvel());
+  g.press({ body: head, point }, g.time);
+  g.pull(point.clone().add(new Vector3(.2, 0, 0)), g.time + 1 / 60);
+  assert.equal(g.mode, 'dynamic');
+  assert.equal(g.recovery, null);
+  assert.ok(vec(head.translation()).distanceTo(point) < 1e-5);
+  assert.ok(vec(head.linvel()).distanceTo(velocity) < 1e-5);
+  tick(g, 30);
+  assert.equal(g.cycles, 0);
+  g.release(g.time, push);
+  until(g, 'rising');
+  g.reset();
+  assert.equal(g.riseProgress, 0);
+  assert.equal(g.recovery, null);
+  assert.equal(g.cycles, 0);
+  assert.equal(g.world.bodies.len(), 15);
+  assert.equal(g.world.impulseJoints.len(), 14);
 });

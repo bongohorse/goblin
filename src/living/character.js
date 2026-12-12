@@ -99,13 +99,16 @@ export function character(scene) {
     }
     head.rotation.y = game.headYaw;
     const { anger, flinch } = game.balance;
-    const effort = Math.min(1, (game.reflexes?.held ?? 0) * 4);
+    const rise = game.riseProgress;
+    const push = T.MathUtils.smoothstep(rise, .15, .46) * (1 - T.MathUtils.smoothstep(rise, .64, .89));
+    const effort = Math.max(push, Math.min(1, (game.reflexes?.held ?? 0) * 4));
     const falling = game.reflexes?.strength ?? 0;
     // The grab moves with the body. Project it into the head's own frame,
     // even when the goblin is hanging upside down.
     const grip = effort && game.grab.active ? head.worldToLocal(game.grab.anchor()).normalize() : null;
-    const gazeX = grip ? T.MathUtils.lerp(game.lookX, grip.x, effort) : game.lookX;
-    const gazeY = grip ? T.MathUtils.lerp(game.lookY, grip.y, effort) : game.lookY;
+    const sideLook = game.recovery?.arm === 'L' ? .5 : -.5;
+    const gazeX = T.MathUtils.lerp(game.lookX, grip?.x ?? sideLook, effort);
+    const gazeY = T.MathUtils.lerp(game.lookY, grip?.y ?? -.8, effort);
     const blink = Math.min(1, Math.abs((game.time + .6) % 3.2 - 1.6) * 11);
     for (const { eye, pupil, brow, side } of eyes) {
       pupil.position.x = -.024 * side + (gazeX - game.headYaw) * .05;
