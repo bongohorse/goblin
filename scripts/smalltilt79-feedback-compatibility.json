@@ -1,14 +1,14 @@
 {
   "reviewed_head": "b3440544520a8792694b177c3637b26906343115",
   "arena_ui_review": "Issue #113 / PR #115 against ffd78071beb613a98dabda908f01e2241176d47f; original ledger and archived measurements unchanged",
-  "browser_qa_review": "PR #124 against 5853b99. Browser launch, visible pick targets and mouse/touch gesture scheduling. The original G2 helper matches the archived build ledger.",
+  "browser_qa_review": "PR #124 against 5853b99. Browser launch, touch context lifetime, visible pick targets and mouse/touch gesture scheduling. The original G2 helper matches the archived build ledger.",
   "scope": "Reviewed feedback integration, #113 English Arena UI and #124 browser QA. No physics equivalence or Standing acceptance.",
   "files": {
     "index.html": "df837e38e2a60361497e861d852a5898ab7b32491efff190bcd02c8b0a23effd",
     "src/main.js": "d213fd9ea202d9f3820204cc1556b4141c8be458bb0228036b8e4ee57cec0062",
     "src/rig-debug.js": "fcd1b02c540de2f29065eb7655156612cdb1e0f6f5a51dac77ae7f381ea7ee6f",
     "src/style.css": "992746fc434d692ef30202ee033670de2559650f4c845953b05607e118215985",
-    "tests/browser-smoke.cjs": "a4d03f8671468ab65b78123680663b91688a471a6fa6300ca6ca9f68f67f2ca7",
+    "tests/browser-smoke.cjs": "ff5e820c35e0da8c1caed74436dec947a1e354d4d50217d5619c90d7f7d42369",
     "tests/g2-browser.cjs": "a078f280cd351aac5906e62e8c32145982988b7d15bf60ef1d3a139440e1e70d",
     "labs/standing/index.html": "2e2cb916c2c73d988f84528181858c8852f8d684d833799976c65d96eb34cec3",
     "src/labs/standing/browser.js": "ede6195dc04069348d15998c3bcf79db313ab206255f4144c6d8d932adf7bfa1",
