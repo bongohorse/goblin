@@ -15,7 +15,6 @@
     "**/__fixtures__/**",
     "docs/research/standing-lab/smalltilt79/frozen-inputs/**"
   ],
-  "dependencyDashboard": true,
   "rangeStrategy": "bump",
   "ignoreUnstable": true,
   "respectLatest": true,
