@@ -12,12 +12,20 @@ Browser game built with Three.js, Rapier 3D and Vite.
 - VS Code / container setup: `docs/development/vscode.md`
 - Keep Goblin tools/configuration scoped to this repo; do not modify MGD or global editor settings.
 - Windows browser MCP is optional and disabled by default. Only enable it when Codex executes on Windows; Linux container browsers do not prove Windows GPU performance.
-- Build: `npm run build`
+- Build and tests: `npm test`, `npm run build`. Use the version in `.node-version` for both. In mixed Node environments check `node -v` in the actual command shell.
+- Browser checks after the normal build: `npm run test:living` for Living Goblin, `npm run test:browser` for the arena. Both serve `dist` under the Pages prefix on their own local port.
 - CI and GitHub Pages must stay green.
 
 ## Product direction: gameplay first
 
 Read [Gameplay-first policy](docs/development/gameplay-first.md) for all new game and motion work. The goal is a responsive, locally real-time playable Goblin, not unassisted physics or machine learning at any cost. Clearly labelled animation, IK, balance assistance and hybrid motion are legitimate **gameplay** solutions. Their success must never be reported as full-dynamic Standing research evidence. Preserve experimental contracts and stop rules.
+
+### Choose the right entry point
+
+- **Living Goblin** (`/living/`, `src/living/`) is the playable assisted motion prototype. Start here for independent gestures, perception, grab handoff, fall and get-up work. Keep the existing rig and fixed step. Check [motion ownership and limits](docs/development/gameplay-first.md#current-implementation).
+- **Arena** (`/`, `src/main.js`) is the timed tool sandbox. The menu links to Living Goblin. Support for props, combat tools and score attribution during assisted movement has yet to be demonstrated.
+- **Playground** (`/playground/`, separate `vite.gameplay.config.js`) uses the historical upright-assist controller. Follow [its build guide](docs/development/goblin-playground.md). Changes to Living Goblin do not require new Playground or Standing experiments.
+- **Standing Lab** (`/labs/standing/`) follows its own research protocols. Never report the Living Goblin get-up count as a Standing result.
 
 ## Working style
 Follow [Outcome-driven development](docs/agents/development-workflow.md).

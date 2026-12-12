@@ -40,3 +40,5 @@ button{font:inherit;color:inherit}
   #toolbar button{min-width:58px;height:52px}#actions{bottom:max(8px,env(safe-area-inset-bottom));width:80px}
   #actions button{font-size:12px;padding:7px 5px}
 }
+.living-link{display:grid;place-items:center;min-height:44px;margin-top:8px;color:#c3ff90;font-weight:800;text-decoration:none;border:1px solid #769449;border-radius:12px}
+.living-link:hover,.living-link:focus-visible{background:#32411d}

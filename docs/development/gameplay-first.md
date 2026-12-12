@@ -17,13 +17,21 @@ Prefer the **least complicated reliable implementation** that yields good player
 
 **Label the mode and any gameplay assistance** in debugging, PR descriptions, measurements and reports. A gameplay pass must never be reported as a scientific Standing pass. Do not change archived run data, numerical research thresholds, issue budgets, experiment stops or research branch scope to accommodate a game prototype.
 
-## Current implementation versus permitted future solutions
+## Current implementation
 
-The options above are permission to evaluate a scoped future solution, not evidence that it already exists. The arena builds a procedural 15-body/14-joint dynamic rig in `src/goblin-rig.js` and `src/main.js`; no standing, locomotion or recovery controller is integrated. `src/runtime.js` manages timing, rounds and fall scoring, not movement states. The [rig/asset contract](goblin-rig-contract.md) reserves future bones/clips; an imported skeletal/clip pipeline, IK and animation/physics handoffs are not implemented.
+The normal build contains two playable entries sharing the [15-body rig](goblin-rig-contract.md). The timed arena (`src/main.js`) retains dynamic physics. The [Living Goblin prototype](../../src/living/goblin.js) runs in its own empty clearing at `/living/`. Its controller uses the following handoff for rig v1, with no imported clips, joint motors or IK.
+
+| State | Owner and transition |
+| --- | --- |
+| Standing | Procedural local joint rotations place the soles on the plane. Rapier position-based kinematics follow the next pose at 60 Hz. Breathing, alternating waves, attention, the protective gesture and Nudge are authored. |
+| Press or tap | The nearest rig collider is picked directly, including kinematic parts. Every body switches to dynamic at its current pose and velocity before the existing ContactGrab attaches. A short stationary release cancels the spring and applies a point impulse. Drag release uses the existing throw logic. |
+| Held or falling | Rapier controls the same bodies, colliders and joints. Holding prevents recovery. After release the controller requires floor contact and 0.42 s of quiet motion. |
+| Rising | The settled pelvis and relative joint rotations seed a 1.65 s kinematic transition through a front or back brace and squat. The lowest collider sets floor clearance. A new press can interrupt any step. Only a completed rise increments the counter and starts eight seconds of caution. |
+| Reset | Cancel the grip, restore the initial kinematic pose, zero velocities and clear memory and the counter. Pause retains the pose and cancels input. |
+
+Three.js reads the body transforms. Eye, brow and mouth animation stays local to the head. This scene has an infinite level floor with distant decorative scenery. Its recovery assumes free space around the body. Before reusing it in the arena, check clearance against obstacles and define how moving props interrupt assisted poses. The historical [Playground](goblin-playground.md) has its own controller.
 
 The Standing Lab builds a separate world from `docs/research/standing-lab/baseline-config.json` and may use `NativePoseHold`. Shared body IDs/counts do not prove transfer: arm bind poses/anchors differ from the arena, and motor experiments have their own solver/controller configuration. Any transfer requires explicit compatibility checks for the scoped solution.
-
-Current `ContactGrab.begin()` and collider picking in `src/grab.js` accept dynamic bodies only. A kinematic anchor drives a bounded spring connection to the selected dynamic body; this does not implement grabbing an animation-owned or kinematic character. Future handoffs must define how grab selection/connection, velocity, joints, collisions, interruption and reset remain consistent. Existing dynamic reset/cancel handling is not proof of hybrid transitions. No new prototype, research run or release is authorized by this policy; the governing issue/user scope still applies.
 
 ## Implementation boundaries
 
