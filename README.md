@@ -27,7 +27,7 @@ npm run test:browser
 
 The browser test serves the build itself under `/goblin/`. Optional
 `GOBLIN_CHROMIUM_EXECUTABLE` selects an installed Chromium binary;
-`GOBLIN_SOFTWARE_BROWSER=1` enables a single-process SwiftShader test setup.
+`GOBLIN_SOFTWARE_BROWSER=1` selects SwiftShader with separate Chromium processes for the desktop and mobile contexts.
 `GOBLIN_IDLE_MS=2000` shortens only the idle check for focused development runs;
 use the default full duration for acceptance. Screenshots default to the OS temporary directory and
 can be redirected with `GOBLIN_DESKTOP_SCREENSHOT`/`GOBLIN_MOBILE_SCREENSHOT`.

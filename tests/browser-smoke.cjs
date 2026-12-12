@@ -5,6 +5,7 @@ const http = require('node:http');
 const path = require('node:path');
 const os = require('node:os');
 const { chromium } = require('playwright');
+const g2 = require('./g2-browser.cjs');
 
 async function main() {
   const root = path.resolve('dist');
@@ -26,7 +27,7 @@ async function main() {
   browser = await chromium.launch({
     executablePath: process.env.GOBLIN_CHROMIUM_EXECUTABLE || undefined,
     headless: process.env.GOBLIN_HEADED !== '1',
-    args: process.env.GOBLIN_SOFTWARE_BROWSER ? ['--no-sandbox', '--no-zygote', '--single-process', '--in-process-gpu', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [],
+    args: process.env.GOBLIN_SOFTWARE_BROWSER ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [],
   });
   const errors = [], warnings = [], failedResponses = [];
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -71,7 +72,7 @@ async function main() {
     assert.equal(new Set(ids).size,15);
     for(const id of ids){
       await desktop.locator('#resetBtn').click();
-      const target=(await snapshot(desktop)).parts.find(part=>part.id===id).screen;
+      const target=g2.pickPoint((await snapshot(desktop)).parts,id);
       await desktop.mouse.move(target.x,target.y);await desktop.mouse.down();
       assert.deepEqual((await snapshot(desktop)).hitParts,[id],`distinct picking: ${id}`);
       await desktop.mouse.up();
@@ -164,7 +165,6 @@ async function main() {
     assert.equal(layout.canvas.width, layout.viewport.width); assert.equal(layout.canvas.height, layout.viewport.height);
     assert.equal(layout.overlap, false);
     assert.equal((await snapshot(mobile)).dpr, 1.5);
-    const g2=require('./g2-browser.cjs');
     // UI113 validates the interface below; it does not renew G2's physical drag acceptance.
     const g2Results=process.env.GOBLIN_UI113?{notRun:'UI scope; no renewed G2 physics acceptance'}:{core:await g2.core(desktop),cleanup:await g2.cleanup(desktop),mobile:await g2.mobile(desktop)};
     console.log(JSON.stringify({g2:g2Results}));
