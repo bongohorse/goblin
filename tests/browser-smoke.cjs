@@ -1,26 +1,13 @@
 // Run after npm run build. Uses the production /goblin/ path, not Vite dev mode.
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const http = require('node:http');
+const productionServer = require('./production-server.cjs');
 const path = require('node:path');
 const os = require('node:os');
 const { chromium } = require('playwright');
 const g2 = require('./g2-browser.cjs');
 
 async function main() {
-  const root = path.resolve('dist');
-  const server = http.createServer((req, res) => {
-    const pathname = new URL(req.url, 'http://local').pathname;
-    const relative = pathname.replace(/^\/goblin\//, '');
-    const file = path.resolve(root, relative || 'index.html');
-    if (!file.startsWith(root + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
-      res.writeHead(404).end(); return;
-    }
-    const mime = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.svg': 'image/svg+xml' };
-    res.setHeader('Content-Type', mime[path.extname(file)] || 'application/octet-stream');
-    res.end(fs.readFileSync(file));
-  });
-  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const server = await productionServer();
   const url = process.env.GOBLIN_TEST_URL || `http://127.0.0.1:${server.address().port}/goblin/?debug`;
   let browser;
   try {

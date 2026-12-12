@@ -1,0 +1,157 @@
+import R from '@dimforge/rapier3d-compat';
+import { Vector3 } from 'three';
+import { createGoblinRig } from '../goblin-rig.js';
+import { ContactGrab } from '../grab.js';
+import { ease, fallenPose, groundedPose, rise, standing } from './motion.js';
+
+const dt = 1 / 60;
+const length = v => Math.hypot(v.x, v.y, v.z);
+const approach = (a, b) => a + (b - a) * .17;
+
+export class LivingGoblin {
+  constructor() {
+    this.world = new R.World({ x: 0, y: -9.81, z: 0 });
+    this.world.timestep = dt;
+    // The entire playable space is an unobstructed plane. No props, walls
+    // or invisible boundaries to drag through while getting up.
+    this.floor = this.world.createCollider(new R.ColliderDesc(new R.HalfSpace({ x: 0, y: 1, z: 0 })).setFriction(.9));
+    this.rig = createGoblinRig(R, this.world);
+    this.grab = new ContactGrab(this.world, R);
+    this.reset();
+  }
+
+  reset() {
+    this.grab.cancel('reset');
+    this.time = this.idle = this.quiet = this.cycles = this.wary = 0;
+    this.guard = this.taunt = this.recoil = this.lookX = this.lookY = 0;
+    this.attention = this.nudged = this.recovery = null;
+    this.origin = new Vector3();
+    this.mode = 'standing';
+    this.setDynamic(false);
+    this.drive(groundedPose(standing(this), this.origin), true);
+    this.world.propagateModifiedBodyPositionsToColliders();
+  }
+
+  setDynamic(dynamic) {
+    for (const { body } of this.rig.byId.values()) {
+      body.setBodyType(dynamic ? R.RigidBodyType.Dynamic : R.RigidBodyType.KinematicPositionBased, true);
+    }
+  }
+
+  drive(parts, reset = false) {
+    for (const [id, { body }] of this.rig.byId) {
+      const { position, q } = parts[id];
+      if (reset) {
+        body.setTranslation(position, true);
+        body.setRotation(q, true);
+        body.setLinvel(new Vector3(), true);
+        body.setAngvel(new Vector3(), true);
+      }
+      body.setNextKinematicTranslation(position);
+      body.setNextKinematicRotation(q);
+    }
+  }
+
+  // Direct collider tests include assisted bodies before a dynamic handoff.
+  pick(origin, direction) {
+    const ray = new R.Ray(origin, direction);
+    let hit = null;
+    for (const { body, collider } of this.rig.byId.values()) {
+      const distance = collider.castRay(ray, 80, true);
+      if (distance >= 0 && (!hit || distance < hit.distance)) {
+        hit = { body, distance, point: new Vector3().copy(ray.pointAt(distance)) };
+      }
+    }
+    return hit;
+  }
+
+  releasePose() {
+    if (this.mode !== 'dynamic') this.setDynamic(true);
+    this.mode = 'dynamic';
+    this.recovery = this.nudged = null;
+    this.quiet = this.taunt = this.guard = this.recoil = 0;
+  }
+
+  hold({ body, point }, now) {
+    this.releasePose();
+    return this.grab.begin(body, point, now, 2);
+  }
+
+  knock({ body, point }, direction) {
+    this.grab.cancel('knock');
+    this.releasePose();
+    body.applyImpulseAtPoint(direction.clone().normalize().multiplyScalar(5.5), point, true);
+  }
+
+  nudge() {
+    if (this.mode === 'standing' && this.nudged === null) this.nudged = this.time;
+  }
+
+  settle() {
+    if (this.grab.active) return;
+    let grounded = false;
+    for (const { body, collider } of this.rig.byId.values()) {
+      if (length(body.linvel()) > .48 || length(body.angvel()) > 1.65) {
+        this.quiet = 0;
+        return;
+      }
+      if (!grounded) {
+        this.world.contactPair(this.floor, collider, manifold => {
+          if (manifold.numSolverContacts() > 0) grounded = true;
+        });
+      }
+    }
+    this.quiet = grounded ? this.quiet + dt : 0;
+    if (this.quiet < .42) return;
+    this.recovery = { ...fallenPose(this.rig), start: this.time };
+    this.origin.copy(this.recovery.origin);
+    this.setDynamic(false);
+    this.mode = 'rising';
+  }
+
+  animate() {
+    const active = this.mode === 'standing';
+    const target = active && this.attention;
+    this.idle += dt;
+    this.wary = Math.max(0, this.wary - dt);
+    this.lookX = approach(this.lookX, target ? target.x : .55 * Math.sin(this.time * 1.9));
+    this.lookY = approach(this.lookY, target ? target.y : .3 * Math.sin(this.time * 2.4));
+    // Briefly cover up on every device. During the next few seconds a
+    // fresh approach can trigger the same reflex again.
+    const threat = active && (this.wary > 6.7 || (target?.near && this.wary > 0));
+    this.guard = approach(this.guard, threat ? 1 : 0);
+    const wave = this.idle % 5.2;
+    const invite = active && !this.wary && !target?.near && this.nudged === null;
+    this.taunt = approach(this.taunt, invite ? ease((wave - 1.6) / .4) * ease((3.45 - wave) / .4) : 0);
+    if (this.nudged !== null) {
+      const t = this.time - this.nudged;
+      this.recoil = ease(t / .12) * ease((.62 - t) / .5);
+      if (t >= .62) this.nudged = null;
+    }
+    const idle = standing(this);
+    if (active) return this.drive(groundedPose(idle, this.origin));
+
+    const t = (this.time - this.recovery.start) / 1.65;
+    this.drive(groundedPose(rise(this.recovery, t, idle), this.origin, ease((t - .2) / .45)));
+    if (t >= 1) {
+      this.mode = 'standing';
+      this.recovery = null;
+      this.cycles++;
+      this.wary = 8;
+      this.idle = 0;
+    }
+  }
+
+  step() {
+    this.time += dt;
+    if (this.mode === 'dynamic') this.grab.step(dt);
+    else this.animate();
+    this.world.step();
+    if (this.mode === 'dynamic') this.settle();
+  }
+
+  dispose() {
+    this.grab.cancel('dispose');
+    this.world.free();
+  }
+}

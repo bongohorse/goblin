@@ -17,11 +17,20 @@ VS Code / Windows / separate devcontainer setup: [Development guide](docs/develo
 
 Development: http://localhost:5174/ · Preview: http://localhost:4174/.
 
+## Living Goblin
+
+Open [Living Goblin](http://localhost:5174/living/) or select **Try Living Goblin** on the start screen. Leave the pointer away from his face to see him wave. Use **Nudge** for a small reaction. Tap a body part to knock him down, or drag and release to throw. Try grabbing him halfway up. After a fall, move away and approach his face again to see how he reacts.
+
+This standalone prototype combines assisted poses and get-up with dynamic Rapier falls. The original timed sandbox is still available from **Start game**. See [motion ownership](docs/development/gameplay-first.md#current-implementation). Append `?debug` to the new route for read-only `window.livingDiagnostics()` snapshots.
+
+## Browser checks
+
 Production browser regression checks (including two 60-second idle checks in parallel):
 
 ```sh
 npx playwright install chromium
 npm run build
+npm run test:living
 npm run test:browser
 ```
 
