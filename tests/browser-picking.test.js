@@ -22,6 +22,7 @@ test('browser targets stay on the visible collider as the reset pose settles', a
       return pick && rig.byBody.get(pick.body.handle).spec.id;
     }
 
+    const poses = [];
     let sawOcclusion = false;
     for (let step = 0; step <= 24; step++) {
       if (step) world.step();
@@ -32,9 +33,14 @@ test('browser targets stay on the visible collider as the reset pose settles', a
         const p = new THREE.Vector3().copy(body.translation()).project(camera);
         return {id, screen: {x: (1 + p.x) * 640, y: (1 - p.y) * 360}};
       });
+      poses.push(parts);
       sawOcclusion ||= hit(parts.find(p => p.id === 'pelvis').screen) === 'torso';
       for (const {id} of parts) {
         assert.equal(hit(pickPoint(parts, id)), id, `${id} at step ${step}`);
+        // The game advances at most three fixed steps per rendered frame.
+        if (step >= 3) {
+          assert.equal(hit(pickPoint(poses[step - 3], id)), id, `${id} one frame later at step ${step}`);
+        }
       }
     }
     assert.ok(sawOcclusion, 'fixture must reproduce the covered pelvis center');

@@ -107,7 +107,7 @@ async function main() {
     for(const id of ids){
       await desktop.locator('#resetBtn').click();
       const target=g2.pickPoint((await snapshot(desktop)).parts,id);
-      await desktop.mouse.move(target.x,target.y);await desktop.mouse.down();
+      await g2.pressAt(desktop,target);
       assert.deepEqual((await snapshot(desktop)).hitParts,[id],`distinct picking: ${id}`);
       await desktop.mouse.up();
     }

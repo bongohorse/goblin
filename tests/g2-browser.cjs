@@ -21,12 +21,17 @@ function pickPoint(parts,id){
   const torso=parts.find(part=>part.id==='torso').screen;
   return {x:center.x+(center.x-torso.x)/4,y:center.y+(center.y-torso.y)/4};
 }
+async function pressAt(page,point){
+  // Queue both native events in order. A move acknowledgement can cost a full
+  // render frame, enough for a settling hand to move out from under the pointer.
+  await Promise.all([page.mouse.move(point.x,point.y),page.mouse.down()]);
+}
 async function grabAt(page,id,offset=0){
   await reset(page);const before=await state(page);
   const entity=id==='prop'?before.entities.find(e=>!e.part&&e.position.x<0&&e.position.z<0):before.parts.find(p=>p.id===id);
   const point=id==='prop'?entity.screen:pickPoint(before.parts,id);
   const p={x:point.x+offset,y:point.y};
-  await page.mouse.move(p.x,p.y);await page.mouse.down();
+  await pressAt(page,p);
   const selected=await state(page);assert.equal(selected.grabbed,true,`grab ${id}`);
   assert.equal(selected.grab.body,id==='prop'?entity.handle:entity.body,`select ${id}`);
   return {before,entity,p,selected};
@@ -148,4 +153,4 @@ async function mobile(page){
     assert.deepEqual(errors,[]);return {emulation:true,results,errors};
   }finally{await context.close();}
 }
-module.exports={core,cleanup,mobile,pickPoint};
+module.exports={core,cleanup,mobile,pickPoint,pressAt};
