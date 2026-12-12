@@ -5,6 +5,7 @@ const http = require('node:http');
 const path = require('node:path');
 const os = require('node:os');
 const { chromium } = require('playwright');
+const g2 = require('./g2-browser.cjs');
 
 async function main() {
   const root = path.resolve('dist');
@@ -26,7 +27,7 @@ async function main() {
   browser = await chromium.launch({
     executablePath: process.env.GOBLIN_CHROMIUM_EXECUTABLE || undefined,
     headless: process.env.GOBLIN_HEADED !== '1',
-    args: process.env.GOBLIN_SOFTWARE_BROWSER ? ['--no-sandbox', '--no-zygote', '--single-process', '--in-process-gpu', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [],
+    args: process.env.GOBLIN_SOFTWARE_BROWSER ? ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : [],
   });
   const errors = [], warnings = [], failedResponses = [];
   const context = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -53,6 +54,40 @@ async function main() {
       assert.equal(state.time, 60);
       assert.equal(await page.locator('#objectives input:checked').count(), 0);
     }
+    // Finish the touch round before desktop checks can run out its 60-second timer.
+    const touchHead = await point(mobile);
+    await mobile.touchscreen.tap(touchHead.x, touchHead.y);
+    assert.ok((await snapshot(mobile)).score > 0, 'touch action scores');
+    await mobile.setViewportSize({ width: 360, height: 744 });
+    const portrait = await mobile.evaluate(() => {
+      const bar = document.querySelector('#toolbar').getBoundingClientRect();
+      const actions = document.querySelector('#actions').getBoundingClientRect();
+      return { overlap: !(actions.right <= bar.left || actions.bottom <= bar.top || actions.left >= bar.right || actions.top >= bar.bottom) };
+    });
+    assert.equal(portrait.overlap, false, 'portrait actions must not cover the toolbar');
+    await mobile.locator('[data-tool="hand"]').tap();
+    await mobile.locator('#resetBtn').tap();
+    assert.equal((await snapshot(mobile)).score, 0);
+    // Let resize and the camera's new torso target render before sampling screen coordinates.
+    await mobile.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    const portraitHead=await point(mobile);await mobile.touchscreen.tap(portraitHead.x,portraitHead.y);
+    assert.deepEqual((await snapshot(mobile)).hitParts,['head'],'portrait touch can still pick the head');
+    await mobile.setViewportSize({ width: 744, height: 360 });
+    await mobile.waitForFunction(()=>{const r=document.querySelector('canvas').getBoundingClientRect();return r.width===innerWidth&&r.height===innerHeight;});
+    const layout = await mobile.evaluate(() => {
+      const canvas = document.querySelector('canvas').getBoundingClientRect();
+      const bar = document.querySelector('#toolbar').getBoundingClientRect();
+      const reset = document.querySelector('#actions').getBoundingClientRect();
+      return { canvas: { width: canvas.width, height: canvas.height }, viewport: { width: innerWidth, height: innerHeight }, overlap: !(reset.right <= bar.left || reset.bottom <= bar.top || reset.left >= bar.right || reset.top >= bar.bottom) };
+    });
+    assert.equal(layout.canvas.width, layout.viewport.width); assert.equal(layout.canvas.height, layout.viewport.height);
+    assert.equal(layout.overlap, false);
+    assert.equal((await snapshot(mobile)).dpr, 1.5);
+    await mobile.screenshot({ path: process.env.GOBLIN_MOBILE_SCREENSHOT || path.join(os.tmpdir(), 'goblin-g0-mobile.png') });
+    const mobileState = await snapshot(mobile);
+    await mobileContext.close();
+    await desktop.bringToFront();
+
     await desktop.locator('#startBtn').click();
     await desktop.waitForTimeout(3500); // Pose and rendered world matrices differ from bind pose.
     const fallenHead=await point(desktop);
@@ -71,8 +106,8 @@ async function main() {
     assert.equal(new Set(ids).size,15);
     for(const id of ids){
       await desktop.locator('#resetBtn').click();
-      const target=(await snapshot(desktop)).parts.find(part=>part.id===id).screen;
-      await desktop.mouse.move(target.x,target.y);await desktop.mouse.down();
+      const target=g2.pickPoint((await snapshot(desktop)).parts,id);
+      await g2.pressAt(desktop,target);
       assert.deepEqual((await snapshot(desktop)).hitParts,[id],`distinct picking: ${id}`);
       await desktop.mouse.up();
     }
@@ -83,9 +118,6 @@ async function main() {
     await desktop.evaluate(() => document.querySelector('canvas').dispatchEvent(new PointerEvent('pointercancel', { pointerId: 1 })));
     assert.equal((await snapshot(desktop)).grabbed, false);
     await desktop.mouse.up();
-    const touchHead = await point(mobile);
-    await mobile.touchscreen.tap(touchHead.x, touchHead.y);
-    assert.ok((await snapshot(mobile)).score > 0, 'touch action scores');
     await desktop.locator('#helpBtn').click();
     const paused = await snapshot(desktop);
     await desktop.waitForTimeout(1100);
@@ -139,32 +171,6 @@ async function main() {
     assert.equal((await snapshot(desktop)).geometries,clean.geometries,'debug geometries are disposed');
     assert.equal((await snapshot(desktop)).rigDebug.resources,0);
     for(const part of (await snapshot(desktop)).parts){assert.ok(part.meshError<1e-6);assert.ok(part.meshRotationError<.001);}
-    await mobile.setViewportSize({ width: 360, height: 744 });
-    const portrait = await mobile.evaluate(() => {
-      const bar = document.querySelector('#toolbar').getBoundingClientRect();
-      const actions = document.querySelector('#actions').getBoundingClientRect();
-      return { overlap: !(actions.right <= bar.left || actions.bottom <= bar.top || actions.left >= bar.right || actions.top >= bar.bottom) };
-    });
-    assert.equal(portrait.overlap, false, 'portrait actions must not cover the toolbar');
-    await mobile.locator('[data-tool="hand"]').tap();
-    await mobile.locator('#resetBtn').tap();
-    assert.equal((await snapshot(mobile)).score, 0);
-    // Let resize and the camera's new torso target render before sampling screen coordinates.
-    await mobile.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-    const portraitHead=await point(mobile);await mobile.touchscreen.tap(portraitHead.x,portraitHead.y);
-    assert.deepEqual((await snapshot(mobile)).hitParts,['head'],'portrait touch can still pick the head');
-    await mobile.setViewportSize({ width: 744, height: 360 });
-    await mobile.waitForFunction(()=>{const r=document.querySelector('canvas').getBoundingClientRect();return r.width===innerWidth&&r.height===innerHeight;});
-    const layout = await mobile.evaluate(() => {
-      const canvas = document.querySelector('canvas').getBoundingClientRect();
-      const bar = document.querySelector('#toolbar').getBoundingClientRect();
-      const reset = document.querySelector('#actions').getBoundingClientRect();
-      return { canvas: { width: canvas.width, height: canvas.height }, viewport: { width: innerWidth, height: innerHeight }, overlap: !(reset.right <= bar.left || reset.bottom <= bar.top || reset.left >= bar.right || reset.top >= bar.bottom) };
-    });
-    assert.equal(layout.canvas.width, layout.viewport.width); assert.equal(layout.canvas.height, layout.viewport.height);
-    assert.equal(layout.overlap, false);
-    assert.equal((await snapshot(mobile)).dpr, 1.5);
-    const g2=require('./g2-browser.cjs');
     // UI113 validates the interface below; it does not renew G2's physical drag acceptance.
     const g2Results=process.env.GOBLIN_UI113?{notRun:'UI scope; no renewed G2 physics acceptance'}:{core:await g2.core(desktop),cleanup:await g2.cleanup(desktop),mobile:await g2.mobile(desktop)};
     console.log(JSON.stringify({g2:g2Results}));
@@ -194,8 +200,7 @@ async function main() {
     const median = sorted[Math.floor(sorted.length / 2)], p95 = sorted[Math.floor(sorted.length * .95)];
     assert.deepEqual(errors, []); assert.deepEqual(failedResponses, []);
     await desktop.screenshot({ path: process.env.GOBLIN_DESKTOP_SCREENSHOT || path.join(os.tmpdir(), 'goblin-g0-desktop.png') });
-    await mobile.screenshot({ path: process.env.GOBLIN_MOBILE_SCREENSHOT || path.join(os.tmpdir(), 'goblin-g0-mobile.png') });
-    console.log(JSON.stringify({ browser: browser.version(), url, checks: 'PASS', reset, mobile: await snapshot(mobile), layout, medianFrameMs: median, p95FrameMs: p95, maxPhysicsMs: Math.max(...samples.map(s => s.physicsMs)), warnings: [...new Set(warnings)], errors, failedResponses }, null, 2));
+    console.log(JSON.stringify({ browser: browser.version(), url, checks: 'PASS', reset, mobile: mobileState, layout, medianFrameMs: median, p95FrameMs: p95, maxPhysicsMs: Math.max(...samples.map(s => s.physicsMs)), warnings: [...new Set(warnings)], errors, failedResponses }, null, 2));
   } finally {
     await browser?.close(); server.close();
   }

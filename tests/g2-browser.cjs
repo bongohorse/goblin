@@ -1,14 +1,37 @@
 const assert=require('node:assert/strict');
+const {setTimeout: delay}=require('node:timers/promises');
 const length=v=>Math.hypot(v.x,v.y,v.z);
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z);
 const state=page=>page.evaluate(()=>window.goblinDiagnostics());
 const frames=page=>page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
 async function reset(page){await page.locator('#resetBtn').click();await frames(page);}
+// Schedule the gesture on the driver clock. Waiting for each browser acknowledgement
+// can stretch the final interval past the grab's 100 ms motion history on SwiftShader.
+async function flick(count,interval,move,release){
+  await Promise.all(Array.from({length:count+1},async (_,i)=>{
+    await delay(i*interval);
+    return i===count?release():move(i+1);
+  }));
+}
+function pickPoint(parts,id){
+  const center=parts.find(part=>part.id===id).screen;
+  if(id!=='pelvis')return center;
+  // The torso can cover the projected pelvis center as the rig settles.
+  // Aim one quarter of the projected spine length toward the exposed lower pelvis.
+  const torso=parts.find(part=>part.id==='torso').screen;
+  return {x:center.x+(center.x-torso.x)/4,y:center.y+(center.y-torso.y)/4};
+}
+async function pressAt(page,point){
+  // Queue both native events in order. A move acknowledgement can cost a full
+  // render frame, enough for a settling hand to move out from under the pointer.
+  await Promise.all([page.mouse.move(point.x,point.y),page.mouse.down()]);
+}
 async function grabAt(page,id,offset=0){
   await reset(page);const before=await state(page);
   const entity=id==='prop'?before.entities.find(e=>!e.part&&e.position.x<0&&e.position.z<0):before.parts.find(p=>p.id===id);
-  const p={x:entity.screen.x+offset,y:entity.screen.y};
-  await page.mouse.move(p.x,p.y);await page.mouse.down();
+  const point=id==='prop'?entity.screen:pickPoint(before.parts,id);
+  const p={x:point.x+offset,y:point.y};
+  await pressAt(page,p);
   const selected=await state(page);assert.equal(selected.grabbed,true,`grab ${id}`);
   assert.equal(selected.grab.body,id==='prop'?entity.handle:entity.body,`select ${id}`);
   return {before,entity,p,selected};
@@ -39,8 +62,8 @@ async function core(page){
   for(let i=1;i<=20;i++){await page.mouse.move(slow.p.x+i,slow.p.y);await page.waitForTimeout(30);}
   await page.waitForTimeout(200);await page.mouse.up();const slowRelease=(await state(page)).grab.lastRelease;
   const fast=await grabAt(page,'head',12);
-  for(let i=1;i<=8;i++){await page.mouse.move(fast.p.x+i*15,fast.p.y-20);await page.waitForTimeout(8);}
-  await page.mouse.up();const fastRelease=(await state(page)).grab.lastRelease;
+  await flick(8,8,i=>page.mouse.move(fast.p.x+i*15,fast.p.y-20),()=>page.mouse.up());
+  const fastRelease=(await state(page)).grab.lastRelease;
   assert.equal(slowRelease.threw,false);assert.equal(fastRelease.threw,true);assert.ok(fastRelease.speed>slowRelease.speed+1);assert.ok(fastRelease.speed<=10.01);
   const cameras=[];
   for(let i=0;i<3;i++){
@@ -119,8 +142,8 @@ async function mobile(page){
       const h=(await state(mobile)).parts.find(p=>p.id==='head').screen;
       const touch=async(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'||type==='touchCancel'?[]:[{x,y,id:1}]});
       await touch('touchStart',h.x+5,h.y);assert.equal((await state(mobile)).grabbed,true,`touch grab ${size.width}`);
-      for(let j=1;j<=6;j++){await touch('touchMove',h.x+5+j*10,h.y-15);await mobile.waitForTimeout(10);}
-      await touch('touchEnd');const released=(await state(mobile)).grab;assert.equal(released.connections,0);assert.equal(released.lastRelease.threw,true,`touch throw ${size.width}: ${JSON.stringify(released)}`);
+      await flick(6,10,j=>touch('touchMove',h.x+5+j*10,h.y-15),()=>touch('touchEnd'));
+      const released=(await state(mobile)).grab;assert.equal(released.connections,0);assert.equal(released.lastRelease.threw,true,`touch throw ${size.width}: ${JSON.stringify(released)}`);
       await mobile.locator('#resetBtn').tap();await frames(mobile);const head=(await state(mobile)).parts.find(p=>p.id==='head').screen;
       await touch('touchStart',head.x,head.y);await touch('touchMove',head.x+20,head.y);await touch('touchCancel');const cancel=(await state(mobile)).grab;
       assert.equal(cancel.connections,0);assert.equal(cancel.lastRelease.threw,false);
@@ -130,4 +153,4 @@ async function mobile(page){
     assert.deepEqual(errors,[]);return {emulation:true,results,errors};
   }finally{await context.close();}
 }
-module.exports={core,cleanup,mobile};
+module.exports={core,cleanup,mobile,pickPoint,pressAt};
