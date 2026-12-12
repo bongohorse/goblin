@@ -13,7 +13,7 @@ export function ease(t) {
 }
 
 // All pose rotations are local to the joint, except the pelvis. Respect the
-// rig's X hinges, including the neck. Sideways tracking lives in the eyes.
+// rig's X hinges. The spherical head visual handles yaw about its center.
 function pose(lean, bend, neck, knee, arms) {
   const local = { pelvis: pitch(lean), spine: pitch(bend), neck: pitch(neck) };
   for (const [id, side] of [['L', 1], ['R', -1]]) {
@@ -31,16 +31,20 @@ function pose(lean, bend, neck, knee, arms) {
   return local;
 }
 
-export function standing({ time, idle, lookY, guard, taunt, recoil }, crouch = 0) {
+export function standing({ time, idle, headPitch, attention, guard, taunt, recoil, balance }, crouch = 0) {
   const breath = Math.sin(time * 3);
-  return pose(-.14 * recoil, .05 + .04 * breath + .16 * guard - .14 * recoil,
-    -.07 - .22 * lookY - .1 * taunt, .22 + .07 * breath + .32 * guard + .38 * recoil + crouch,
+  const { flinch, brace, anger } = balance;
+  const lean = Math.max(recoil, .86 * flinch);
+  const cover = Math.max(guard, brace * .72);
+  return pose(-.14 * lean + .08 * anger, .05 + .04 * breath + .16 * cover - .14 * lean,
+    -.07 - headPitch - (attention ? .025 : .1) * taunt - .08 * flinch, .22 + .07 * breath + .32 * cover + .38 * lean + crouch,
     side => {
       const wave = side === (idle % 10.4 < 5.2 ? 1 : -1) ? taunt : 0;
       return [
-        .28 + wave * 1.12 + .61 * recoil - .26 * guard,
-        .04 * breath + 1.54 * guard + .12 * wave,
-        .32 + .07 * breath + 1.04 * guard + wave * (1.14 + .38 * Math.sin(time * 13)),
+        .28 + wave * 1.12 + .61 * recoil - .26 * cover +
+          flinch * (side === balance.side ? .22 : .8),
+        .04 * breath + 1.54 * cover + .12 * wave,
+        .32 + .07 * breath + 1.04 * cover + .58 * anger + wave * (1.14 + .38 * Math.sin(time * 13)),
         side * 1.02 * wave
       ];
     });
@@ -63,13 +67,14 @@ function walk(game, move) {
   for (const id of ['L', 'R']) {
     const free = id === swing;
     const dz = (free ? moving : planted) - z;
-    const length = height - (free ? .122 * lift : 0);
+    const ankleLift = move.kind === 'catch' ? .155 : .122;
+    const length = height - (free ? ankleLift * lift : 0);
     const bend = Math.acos(Math.min(1, Math.hypot(length, dz) / .8));
     const angle = -Math.atan2(dz, length);
     local['hip' + id] = local.pelvis.clone().invert().multiply(pitch(angle - bend));
     local['knee' + id] = pitch(2 * bend);
     local['ankle' + id] = pitch(Math.max(-.4, -angle - bend));
-    local['shoulder' + id].multiply(pitch(dz * 2.5 * (1 - game.guard)));
+    local['shoulder' + id].multiply(pitch(dz * 2.5 * (1 - Math.max(game.guard, game.balance.brace))));
   }
   local.spine.multiply(pitch(Math.sign(move.to.z - move.from.z) * weight * .046));
   return groundedPose(local, new Vector3(move.from.x + stanceX - hip.x, 0, z - hip.z), 0);

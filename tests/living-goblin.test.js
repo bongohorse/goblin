@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import R from '@dimforge/rapier3d-compat';
-import { Vector3 } from 'three';
+import { Scene, Vector3 } from 'three';
+import { character } from '../src/living/character.js';
 import { LivingGoblin } from '../src/living/goblin.js';
 import { worldAnchor } from '../src/goblin-rig.js';
 
@@ -224,4 +225,133 @@ test('a direct grip wins mid-step and in flight, recovery retreats from the actu
     assert.ok(Math.abs(end.z - landed.z + .72) < .001);
     assert.ok(Math.abs(end.x - landed.x) < .001);
   }
+});
+
+const push = new Vector3(0, 0, -1);
+
+test('a poke during either wave lowers the same arm without snapping across the body', t => {
+  const g = create(t);
+  for (const [frame, hand] of [[140, 'handL'], [450, 'handR']]) {
+    g.reset();
+    tick(g, frame);
+    assert.ok(g.taunt > .9 && pos(g, hand).y > 1.8);
+    g.press(pickHead(g), g.time);
+    g.release(g.time, push);
+    for (let i = 0; i < 20; i++) {
+      g.step();
+      for (const id of ['handL', 'handR']) assert.ok(vec(part(g, id).linvel()).length() < 12);
+    }
+    assert.ok(g.taunt < .05);
+  }
+});
+
+test('eyes lead a small whole-head turn, then release it without twisting the physical neck', t => {
+  const g = create(t);
+  const scene = new Scene(), sync = character(scene);
+  const visual = scene.getObjectByName('head-visual');
+  const normal = () => visual.getWorldDirection(new Vector3());
+  g.notice({ x: 1, y: 1, near: false });
+  tick(g, 4);
+  assert.ok(g.lookX > .5 && g.headYaw > 0 && g.headYaw < .05);
+  tick(g, 60);
+  sync(g);
+  assert.ok(g.headYaw <= .32 && normal().x > .28 && normal().y > .1);
+  assert.ok(Math.abs(part(g, 'head').rotation().y) < 1e-5);
+  g.notice({ x: -1, y: -1, near: false });
+  tick(g, 65);
+  sync(g);
+  assert.ok(normal().x < -.28 && normal().y < -.1);
+  grounded(g);
+  g.attention = null;
+  tick(g, 60);
+  assert.ok(Math.abs(g.headYaw) < .005 && Math.abs(g.headPitch) < .005);
+});
+
+test('one light touch on each part stays upright, braces and takes a planted catch step', t => {
+  const g = create(t);
+  for (const { body } of g.rig.byId.values()) {
+    g.reset();
+    const before = pos(g, 'head');
+    g.press({ body, point: vec(body.translation()) }, g.time);
+    assert.ok(!g.grab.active && body.isKinematic());
+    g.release(g.time, push);
+    tick(g, 6);
+    assert.ok(g.balance.flinch > .3 && g.balance.brace > .15);
+    assert.ok(pos(g, 'head').z < before.z - .04);
+    assert.ok(checkWalk(g, 'catch') < -.18);
+    tick(g, 65);
+    assert.equal(g.mode, 'standing');
+    assert.equal(g.cycles, 0);
+    assert.equal(g.world.bodies.len(), 15);
+    assert.equal(g.world.impulseJoints.len(), 14);
+  }
+});
+
+test('steady pressure and jitter never grab, deliberate drag keeps the original local point', t => {
+  const g = create(t);
+  const hit = pickHead(g);
+  g.press(hit, g.time);
+  for (let i = 0; i < 80; i++) {
+    g.step();
+    g.pull(hit.point.clone().add(new Vector3(.06 * Math.sin(i), .02, 0)), g.time);
+  }
+  assert.ok(g.balance.brace > .65 && !g.grab.active);
+  const local = vec(g.touch.local);
+  const before = pos(g, 'head');
+  g.pull(hit.point.clone().add(new Vector3(.46, 0, 0)), g.time);
+  assert.equal(g.grab.body, hit.body);
+  assert.ok(g.grab.connection.local.distanceTo(local) < 1e-5);
+  assert.ok(before.distanceTo(pos(g, 'head')) < 1e-6);
+  tick(g, 6);
+  g.release(g.time, push);
+  assert.equal(g.mode, 'dynamic');
+  assert.equal(g.grab.active, false);
+  until(g, 'standing');
+  assert.equal(g.cycles, 1);
+});
+
+test('pressure decays between pokes, clustered pokes provoke defiance and can overwhelm balance', t => {
+  const g = create(t);
+  const poke = () => {
+    g.press(pickHead(g), g.time);
+    g.release(g.time, push);
+  };
+  poke();
+  tick(g, 60);
+  assert.equal(g.balance.load, 0);
+  poke();
+  tick(g, 30);
+  assert.ok(g.balance.anger > .9);
+  g.notice({ x: 0, y: 0, near: true });
+  waitForMove(g, 'approach');
+  assert.equal(g.cycles, 0);
+  g.reset();
+  for (let i = 0; i < 3; i++) {
+    poke();
+    tick(g, 7);
+  }
+  assert.equal(g.mode, 'dynamic');
+  until(g, 'standing');
+  assert.equal(g.cycles, 1);
+  assert.equal(g.balance.anger, 0);
+  assert.ok(g.wary > 0);
+});
+
+test('cancellation and reset clear pending grip, a light touch during recovery does not topple him', t => {
+  const g = create(t);
+  g.press(pickHead(g), g.time);
+  g.cancel();
+  tick(g, 8);
+  assert.ok(!g.touch && !g.grab.active && !g.feet.move);
+  g.knock(pickHead(g), push);
+  until(g, 'rising');
+  const head = part(g, 'head');
+  g.press({ body: head, point: vec(head.translation()) }, g.time);
+  tick(g, 5);
+  g.release(g.time, push);
+  until(g, 'standing');
+  assert.equal(g.cycles, 1);
+  g.press(pickHead(g), g.time);
+  g.reset();
+  assert.ok(!g.touch && !g.balance.catchStep && !g.balance.load && !g.balance.temper);
 });

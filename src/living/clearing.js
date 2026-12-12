@@ -154,7 +154,7 @@ export function clearing(canvas, game) {
       target.y = 1.33;
     }
     if (snap) focus.copy(target);
-    else if (!game.grab.active) focus.lerp(target, 1 - Math.exp(-7 * delta));
+    else if (!game.grab.active && !game.touch) focus.lerp(target, 1 - Math.exp(-7 * delta));
     const distance = Math.max(7.62, 4.78 / camera.aspect);
     camera.position.copy(focus).add(new T.Vector3(0, distance * .185, distance));
     camera.lookAt(focus);
