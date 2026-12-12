@@ -6,7 +6,7 @@ import { worldAnchor } from '../goblin-rig.js';
 export class Balance {
   constructor() {
     this.load = this.flinch = this.brace = this.temper = this.anger = 0;
-    this.side = this.pull = 0;
+    this.side = this.pull = this.lateral = 0;
     this.catchStep = false;
   }
 
@@ -18,6 +18,7 @@ export class Balance {
     this.temper = Math.min(1, this.temper + .37);
     this.side = Math.sign(hit.point.x - game.rig.byId.get('pelvis').body.translation().x);
     this.catchStep = true;
+    this.lateral = 0;
     game.feet.stopWalking();
   }
 
@@ -42,6 +43,7 @@ export class Touch {
     this.local = point.clone().sub(body.translation())
       .applyQuaternion(new Quaternion().copy(body.rotation()).invert());
     this.start = now;
+    this.step = null;
     this.resistance = resistance;
   }
 

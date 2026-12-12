@@ -80,6 +80,35 @@ function walk(game, move) {
   return groundedPose(local, new Vector3(move.from.x + stanceX - hip.x, 0, z - hip.z), 0);
 }
 
+// Step out with the foot on the pull side, then bring the other foot in.
+// The ankle hinges cannot roll independently. Solve around the grounded
+// edge of each boot so it can rock without sliding its contact point.
+function sidestep(game, move) {
+  const local = standing(game);
+  const dx = move.to.x - move.from.x;
+  const shift = dx * ease(move.t);
+  const weight = Math.sin(Math.PI * move.t) ** 2;
+  const rest = .8 * local.kneeL.w;
+  const height = Math.max(.747, rest + (.755 - rest) * weight);
+  const hip = new Vector3(0, -.1, 0).applyQuaternion(local.pelvis);
+  for (const [id, sign] of [['L', 1], ['R', -1]]) {
+    const leading = sign === Math.sign(dx);
+    const phase = Math.max(0, Math.min(1, 2 * move.t - (leading ? 0 : 1)));
+    const offset = dx * ease(phase) - shift;
+    const lift = .115 * Math.sin(Math.PI * phase) ** 2;
+    // Centre of ankle to sole = .22 m, half boot width = .13 m.
+    const h = height + .22 - lift, edge = Math.sign(offset) * .13;
+    const drop = Math.sqrt(h * h + offset * offset - 2 * offset * edge);
+    const tilt = Math.atan2(offset - edge, h) + Math.atan2(edge, drop);
+    const bend = Math.acos(Math.min(1, (drop - .22) / .8));
+    local['hip' + id] = local.pelvis.clone().invert().multiply(roll(tilt)).multiply(pitch(-bend));
+    local['knee' + id] = pitch(2 * bend);
+    local['ankle' + id] = pitch(-Math.min(.4, bend));
+    local['shoulder' + id].premultiply(roll(sign * weight * (leading ? .18 : .86)));
+  }
+  return groundedPose(local, new Vector3(move.from.x + shift, 0, move.from.z - hip.z), 0);
+}
+
 function dodge(game, move) {
   const t = move.t;
   const flight = Math.max(0, Math.min(1, (t - .22) / .51));
@@ -100,6 +129,7 @@ function dodge(game, move) {
 
 export function upright(game, move) {
   if (!move) return groundedPose(standing(game), game.origin);
+  if (move.kind === 'sidestep') return sidestep(game, move);
   return move.kind === 'dodge' ? dodge(game, move) : walk(game, move);
 }
 

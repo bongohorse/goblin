@@ -145,6 +145,8 @@ function start() {
       movement: game.feet.move?.kind ?? null, touching: !!game.touch,
       lookX: game.lookX, headYaw: game.headYaw, headPitch: game.headPitch,
       flinch: game.balance.flinch, anger: game.balance.anger, brace: game.balance.brace,
+      resisting: game.grab.active && game.reflexes.held > .05,
+      fallReach: game.reflexes?.strength ?? 0,
       pelvis: game.rig.byId.get('pelvis').body.translation(),
       head: project('head'), hips: project('pelvis'), guard: game.guard, taunt: game.taunt, recoil: game.recoil,
       bodies: game.world.bodies.len(), joints: game.world.impulseJoints.len(),
