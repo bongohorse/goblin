@@ -4,7 +4,7 @@ Three.js + Rapier browser physics prototype. Masterplan: [#11](https://github.co
 
 **Product direction:** [Gameplay first](docs/development/gameplay-first.md) — reliable, fun local real-time behavior may use labelled animation, IK and physics assistance. [Scientific Standing Labs](docs/development/labs.md) retain strict unassisted evidence rules and separate acceptance.
 
-Use Node 24.21.0 or a compatible later Node 24 release:
+Use Node 24.24.0 to match CI. The supported range is `>=24.21.0 <25`.
 
 ```sh
 npm ci

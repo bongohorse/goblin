@@ -29,6 +29,24 @@
     {
       "matchManagers": ["npm"],
       "groupName": "npm dependencies"
+    },
+    {
+      "matchManagers": ["npm"],
+      "matchDepTypes": ["devDependencies"],
+      "rangeStrategy": "update-lockfile"
+    },
+    {
+      "matchPackageNames": ["three"],
+      "groupName": "Three.js"
+    },
+    {
+      "matchDepNames": ["node"],
+      "separateMajorMinor": true
+    },
+    {
+      "matchDepNames": ["node"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "Node.js"
     }
   ],
   "lockFileMaintenance": {
