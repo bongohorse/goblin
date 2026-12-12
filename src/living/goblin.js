@@ -3,6 +3,7 @@ import { Vector3 } from 'three';
 import { createGoblinRig } from '../goblin-rig.js';
 import { ContactGrab } from '../grab.js';
 import { ease, fallenPose, groundedPose, rise, standing, upright } from './motion.js';
+import { Balance, Touch } from './contact.js';
 import { Footwork } from './footwork.js';
 
 const dt = 1 / 60;
@@ -23,6 +24,9 @@ export class LivingGoblin {
 
   reset() {
     this.grab.cancel('reset');
+    this.touch = null;
+    this.balance = new Balance();
+    this.headYaw = this.headPitch = 0;
     this.time = this.idle = this.quiet = this.cycles = this.wary = 0;
     this.guard = this.taunt = this.recoil = this.lookX = this.lookY = 0;
     this.attention = this.nudged = this.recovery = null;
@@ -70,9 +74,48 @@ export class LivingGoblin {
   releasePose() {
     if (this.mode !== 'dynamic') this.setDynamic(true);
     this.mode = 'dynamic';
+    this.touch = null;
+    this.balance = new Balance();
     this.feet.cancel();
     this.recovery = this.nudged = null;
     this.quiet = this.taunt = this.guard = this.recoil = 0;
+  }
+
+  press(hit, now) {
+    if (this.mode === 'dynamic') return this.hold(hit, now);
+    this.feet.danger = null;
+    const upright = this.mode === 'standing';
+    const resistance = upright ? .28 + .07 * this.balance.anger : .12;
+    this.touch = new Touch(hit, now, resistance);
+    if (upright) this.balance.poke(this, hit);
+    return true;
+  }
+
+  pull(point, now, final = false) {
+    const touch = this.touch;
+    if (touch) {
+      const amount = point.distanceTo(touch.origin) / touch.resistance;
+      this.balance.pull = Math.min(1, amount);
+      if (amount < 1) return;
+      this.hold(touch.currentHit(), touch.start);
+    }
+    this.grab.move(point, now, final);
+  }
+
+  release(now, direction) {
+    const touch = this.touch;
+    this.touch = null;
+    this.balance.pull = 0;
+    if (touch && this.balance.load >= 1 && this.mode === 'standing') {
+      this.knock(touch.currentHit(), direction);
+    } else this.grab.release(now);
+  }
+
+  cancel() {
+    if (this.touch) this.balance.catchStep = false;
+    this.touch = null;
+    this.balance.pull = 0;
+    this.grab.cancel('cancel');
   }
 
   hold({ body, point }, now) {
@@ -87,7 +130,9 @@ export class LivingGoblin {
   }
 
   notice(target) {
-    if (this.mode === 'standing' && target.near && !this.attention?.near) {
+    // A provoked goblin stands his ground. A recent fall takes priority.
+    const defiant = !this.wary && this.balance.anger > .5;
+    if (this.mode === 'standing' && !this.touch && !defiant && target.near && !this.attention?.near) {
       this.feet.notice(this.time, target.x);
     }
     this.attention = target;
@@ -137,7 +182,7 @@ export class LivingGoblin {
     this.guard = approach(this.guard, threat ? 1 : 0);
     const move = active && this.feet.update(this);
     const wave = this.idle % 5.2;
-    const invite = active && !move && !this.wary && !target?.near && this.nudged === null;
+    const invite = active && !move && !this.touch && this.balance.brace < .05 && !this.wary && !target?.near && this.nudged === null;
     this.taunt = approach(this.taunt, invite ? ease((wave - 1.6) / .4) * ease((3.45 - wave) / .4) : 0);
     if (this.nudged !== null) {
       const t = this.time - this.nudged;
@@ -161,6 +206,12 @@ export class LivingGoblin {
 
   step() {
     this.time += dt;
+    this.balance.step(dt, !!this.touch);
+    // Let the eyes acquire the target before the neck follows. Release
+    // visual yaw smoothly while physics takes over the head.
+    const tracking = this.mode === 'standing' && this.attention;
+    this.headYaw += ((tracking ? .32 * this.lookX : 0) - this.headYaw) * .085;
+    this.headPitch += ((tracking ? .18 * this.lookY : 0) - this.headPitch) * .085;
     if (this.mode === 'dynamic') this.grab.step(dt);
     else this.animate();
     this.world.step();

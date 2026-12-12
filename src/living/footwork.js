@@ -42,11 +42,18 @@ export class Footwork {
       if (m.t < 1) return m;
       origin.copy(m.to);
       this.move = null;
-      this.ready = time + (m.kind === 'dodge' || wary ? .35 : 1.25);
+      this.ready = time + (m.kind === 'dodge' || wary || game.balance.anger > .5 ? .35 : 1.25);
     }
-    if (nudged !== null) return null;
+    if (nudged !== null || game.touch) return null;
     const dx = origin.x - this.home.x;
     const dz = origin.z - this.home.z;
+    if (game.balance.catchStep) {
+      game.balance.catchStep = false;
+      this.ready = time + 1.25;
+      // Use the nearest available foothold. At the rear limit the goblin
+      // has to crouch and brace in place.
+      if (dz > far + .01) return this.begin('catch', time, origin, 0, -stride);
+    }
     if (this.danger) {
       const age = time - this.danger.time;
       if (age < .095) return null;
@@ -59,7 +66,7 @@ export class Footwork {
     }
     if (time < this.ready) return null;
     if (wary > 0 && dz > far + .01) return this.begin('retreat', time, origin, 0, far - dz);
-    if (!wary && !attention?.near && dz < close - .01) {
+    if (!wary && (!attention?.near || game.balance.anger > .5) && dz < close - .01) {
       return this.begin('approach', time, origin, 0, close - dz);
     }
     return null;

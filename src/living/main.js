@@ -44,7 +44,7 @@ function start() {
   function cancel() {
     const id = pointer?.id;
     pointer = game.attention = null;
-    game.grab.cancel('cancel');
+    game.cancel();
     if (id !== undefined && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
   }
 
@@ -57,9 +57,9 @@ function start() {
       if (event.pointerType === 'touch') game.attention = null;
       return;
     }
-    if (!game.hold(hit, event.timeStamp / 1000)) return;
+    if (!game.press(hit, event.timeStamp / 1000)) return;
     const plane = new Plane().setFromNormalAndCoplanarPoint(view.camera.getWorldDirection(new Vector3()), hit.point);
-    pointer = { id: event.pointerId, x: event.clientX, y: event.clientY, plane, start: event.timeStamp, dragged: false };
+    pointer = { id: event.pointerId, plane };
     canvas.setPointerCapture(pointer.id);
   };
 
@@ -68,17 +68,14 @@ function start() {
     if (!pointer && event.pointerType === 'touch') return;
     const ray = aim(event);
     if (!pointer) return;
-    pointer.dragged ||= Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) > 7;
     const point = ray.intersectPlane(pointer.plane, new Vector3());
-    if (point) game.grab.move(point, event.timeStamp / 1000, final);
+    if (point) game.pull(point, event.timeStamp / 1000, final);
   }
   canvas.onpointermove = event => move(event);
   canvas.onpointerup = event => {
     if (pointer?.id !== event.pointerId) return;
     move(event, true);
-    if (!pointer.dragged && event.timeStamp - pointer.start < 260) {
-      game.knock({ body: game.grab.body, point: game.grab.anchor() }, raycaster.ray.direction);
-    } else game.grab.release(event.timeStamp / 1000);
+    game.release(event.timeStamp / 1000, raycaster.ray.direction);
     pointer = null;
     if (event.pointerType === 'touch') game.attention = null;
   };
@@ -95,7 +92,7 @@ function start() {
       game.attention = attention(game.attention.screenX, game.attention.screenY);
     }
     nudge.disabled = paused || game.mode !== 'standing' || game.nudged !== null;
-    const hint = game.mode === 'standing' && !game.wary && !game.feet.move &&
+    const hint = game.mode === 'standing' && !game.wary && !game.feet.move && !game.touch && game.balance.brace < .05 &&
       game.idle > 5.6 && game.idle < 9 && game.feet.dodgeReady === 0;
     controls.hidden = hint;
     feint.hidden = !hint;
@@ -145,7 +142,9 @@ function start() {
   if (new URLSearchParams(location.search).has('debug')) {
     window.livingDiagnostics = () => ({
       mode: game.mode, cycles: game.cycles, held: game.grab.active, time: game.time, paused,
-      movement: game.feet.move?.kind ?? null,
+      movement: game.feet.move?.kind ?? null, touching: !!game.touch,
+      lookX: game.lookX, headYaw: game.headYaw, headPitch: game.headPitch,
+      flinch: game.balance.flinch, anger: game.balance.anger, brace: game.balance.brace,
       pelvis: game.rig.byId.get('pelvis').body.translation(),
       head: project('head'), hips: project('pelvis'), guard: game.guard, taunt: game.taunt, recoil: game.recoil,
       bodies: game.world.bodies.len(), joints: game.world.impulseJoints.len(),

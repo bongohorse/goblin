@@ -43,7 +43,12 @@ export function character(scene) {
     }
   }
 
-  const { torso, head } = parts;
+  const { torso } = parts;
+  // Rig v1 has an X-only neck and a ball collider. Turn the whole head
+  // locally around that sphere, keeping its Rapier root untouched.
+  const head = new T.Group();
+  head.name = 'head-visual';
+  parts.head.add(head);
   mesh(torso, new T.CylinderGeometry(.293, .282, .126, 28), leather, 0, -.16, 0, 1, 1, 1);
   mesh(torso, new T.BoxGeometry(.152, .124, .035), gold, 0, -.16, .288, 1, 1, 1);
   mesh(torso, new T.BoxGeometry(.08, .061, .04), leather, 0, -.16, .29, 1, 1, 1);
@@ -92,15 +97,17 @@ export function character(scene) {
       parts[id].position.copy(body.translation());
       parts[id].quaternion.copy(body.rotation());
     }
+    head.rotation.y = game.headYaw;
+    const { anger, flinch } = game.balance;
     const blink = Math.min(1, Math.abs((game.time + .6) % 3.2 - 1.6) * 11);
     for (const { eye, pupil, brow, side } of eyes) {
-      pupil.position.x = -.024 * side + game.lookX * .05;
-      pupil.position.y = game.lookY * .047;
-      eye.scale.y = Math.max(.074, blink * (1 - game.guard * .35));
-      brow.rotation.z = side * (.22 - .65 * game.guard + .12 * game.taunt);
-      brow.position.y = .193 + .026 * (game.taunt * side + game.guard) + .048 * game.recoil;
+      pupil.position.x = -.024 * side + (game.lookX - game.headYaw) * .05;
+      pupil.position.y = (game.lookY - game.headPitch) * .047;
+      eye.scale.y = Math.max(.074, blink * (1 - game.guard * .35 - flinch * .4 - anger * .2));
+      brow.rotation.z = side * (.22 - .65 * game.guard + .12 * game.taunt + .32 * anger);
+      brow.position.y = .193 + .026 * (game.taunt * side + game.guard) + .048 * game.recoil - .032 * anger;
     }
-    mouth.scale.y = game.mode === 'dynamic' ? .094 : .032 + .036 * game.taunt;
+    mouth.scale.y = game.mode === 'dynamic' ? .094 : .032 + .036 * game.taunt + .035 * flinch;
     mouth.scale.x = game.mode === 'dynamic' ? .107 : .203;
   };
 }

@@ -21,7 +21,7 @@ Development: http://localhost:5174/ · Preview: http://localhost:4174/.
 
 Open [Living Goblin](http://localhost:5174/living/) or select **Try Living Goblin** on the start screen. Give him a little space. He waves and walks toward you. Move the pointer close to one cheek or tap just beside his face to make him dodge. Use **Nudge** and watch him back away. If you give him time he comes closer again.
 
-Tap a body part to knock him down, or drag and release to throw. Try catching him mid-step or halfway up. After a fall he guards his face and retreats from the spot where he landed.
+Move the mouse around him. His eyes lead and his head follows. Tap a body part once and watch him flinch and step back to catch himself. Hold with a small movement and he braces. A few pokes can make him stand his ground and come closer. Tap rapidly to overwhelm his balance, or pull firmly and release to throw. After a fall he guards his face and retreats from the spot where he landed.
 
 This standalone prototype combines assisted poses and get-up with dynamic Rapier falls. The original timed sandbox is still available from **Start game**. See [motion ownership](docs/development/gameplay-first.md#current-implementation). Append `?debug` to the new route for read-only `window.livingDiagnostics()` snapshots.
 

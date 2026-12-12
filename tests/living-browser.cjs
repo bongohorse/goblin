@@ -37,6 +37,12 @@ async function main() {
         const gl = document.querySelector('canvas').getContext('webgl2');
         return gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER);
       });
+      if (!touch) {
+        await page.mouse.move(70, 120);
+        await page.waitForFunction(() => livingDiagnostics().headYaw < -.24);
+        await page.mouse.move(930, 360);
+        await page.waitForFunction(() => livingDiagnostics().headYaw > .24 && livingDiagnostics().headPitch < -.1);
+      }
       await page.waitForFunction(() => livingDiagnostics().taunt > .7);
       await page.waitForFunction(() => livingDiagnostics().movement === 'approach');
       await page.locator('#feint').waitFor({ state: 'visible' });
@@ -59,21 +65,55 @@ async function main() {
         await page.setViewportSize(viewport);
         await page.waitForFunction(() => document.querySelector('canvas').clientWidth === 744);
       }
+      const poke = await head();
+      if (touch) await page.touchscreen.tap(poke.x, poke.y);
+      else await page.mouse.click(poke.x, poke.y);
+      await page.waitForFunction(() => livingDiagnostics().movement === 'catch' && livingDiagnostics().flinch > .25);
+      await page.waitForFunction(() => !livingDiagnostics().movement);
+      const caught = await state();
+      assert.equal(caught.mode, 'standing');
+      assert.equal(caught.cycles, 0);
+      assert.equal(caught.bodies, 15);
+      assert.equal(caught.joints, 14);
+      assert.ok(sidestep.pelvis.z - caught.pelvis.z > .2);
+
       await page.locator('#nudge').click();
       await page.waitForFunction(() => livingDiagnostics().recoil > .4);
       await page.waitForFunction(() => livingDiagnostics().recoil === 0);
       await page.waitForFunction(() => livingDiagnostics().movement === 'retreat' && livingDiagnostics().pelvis.z < .7);
       const hit = await head();
-      if (touch) await page.touchscreen.tap(hit.x, hit.y);
-      else await page.mouse.click(hit.x, hit.y);
+      const session = touch && await page.context().newCDPSession(page);
+      const finger = (type, dx) => session.send('Input.dispatchTouchEvent', {
+        type, touchPoints: type === 'touchEnd' ? [] : [{ x: hit.x + dx, y: hit.y, id: 1 }]
+      });
+      if (touch) {
+        await finger('touchStart', 0);
+        await finger('touchMove', -5);
+      } else {
+        await page.mouse.move(hit.x, hit.y);
+        await page.mouse.down();
+        await page.mouse.move(hit.x - 5, hit.y);
+      }
+      await page.waitForFunction(() => livingDiagnostics().brace > .5);
+      const light = await state();
+      assert.equal(light.held, false);
+      assert.equal(light.touching, true);
+      assert.equal(light.mode, 'standing');
+      if (touch) await finger('touchMove', -90);
+      else await page.mouse.move(hit.x - 100, hit.y, { steps: 4 });
+      assert.equal((await state()).held, true);
+      if (touch) await finger('touchEnd');
+      else await page.mouse.up();
+      assert.equal((await state()).held, false);
       await page.waitForFunction(() => livingDiagnostics().mode === 'dynamic');
       await page.waitForFunction(() => livingDiagnostics().mode === 'rising');
       if (!touch) {
         const p = await head();
         await page.mouse.move(p.x, p.y);
         await page.mouse.down();
-        assert.equal((await state()).held, true);
+        assert.equal((await state()).touching, true);
         await page.mouse.move(p.x + 120, p.y - 100, { steps: 5 });
+        assert.equal((await state()).held, true);
         assert.equal((await state()).cycles, 0);
         await page.mouse.up();
         assert.equal((await state()).held, false);
