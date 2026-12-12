@@ -1,5 +1,5 @@
 {
-  "name": "Goblin \u2014 Node 24 / npm",
+  "name": "Goblin \u2014 Node 26 / npm",
   "image": "mcr.microsoft.com/devcontainers/base:bookworm",
   "features": {
     "ghcr.io/devcontainers/features/node:2": {

@@ -3,6 +3,7 @@ import {mkdtemp, readFile, stat, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import {requireProjectNode} from './check-node.mjs';
 import {checkPreview, waitForStep, requireEventPreconditions} from './execution-checks.mjs';
 
 export async function main(args) {
@@ -18,8 +19,7 @@ export async function main(args) {
       options[flag] = value;
     }
   }
-  const [major, minor] = process.versions.node.split('.').map(Number);
-  if (major !== 24 || minor < 21) throw Error('runtime: use project Node >=24.21.0 <25; do not change global configuration');
+  requireProjectNode();
   const previewFlags = ['--url', '--dist', '--entry'];
   if (previewFlags.some(f => options[f]) && !previewFlags.every(f => options[f])) throw Error('preview: provide --url, --dist and --entry together');
   if (options['--video'] && !options['--executable']) throw Error('video: explicit confirmed browser executable required');

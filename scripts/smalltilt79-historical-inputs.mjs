@@ -5,14 +5,14 @@ import {createHash} from 'node:crypto';
 const ROOT = 'docs/research/standing-lab/smalltilt79/';
 const FROZEN_ROOT = ROOT + 'frozen-inputs/';
 const previouslyFrozen = new Set(['package.json', 'package-lock.json', 'scripts/smalltilt79-reader.mjs']);
-const presentation = new Set(['index.html', 'src/main.js', 'src/rig-debug.js', 'src/style.css', 'tests/browser-smoke.cjs', 'tests/g2-browser.cjs', 'labs/standing/index.html', 'src/labs/standing/browser.js', 'src/labs/standing/style.css']);
+const reviewedInputs = new Set(['scripts/setup-dev.sh', 'index.html', 'src/main.js', 'src/rig-debug.js', 'src/style.css', 'tests/browser-smoke.cjs', 'tests/g2-browser.cjs', 'labs/standing/index.html', 'src/labs/standing/browser.js', 'src/labs/standing/style.css']);
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const reviewed = JSON.parse(fs.readFileSync(new URL('./smalltilt79-feedback-compatibility.json', import.meta.url)));
 
 // These are NEW, explicit current-code review pins, never replacements for the
 // historical pins. Any later UI/helper edit requires a new scoped source review.
 function assertReviewedFeedback(read) {
-  assert.deepEqual(Object.keys(reviewed.files).sort(), [...presentation, 'src/labs/standing/feedback.js'].sort());
+  assert.deepEqual(Object.keys(reviewed.files).sort(), [...reviewedInputs, 'scripts/check-node.mjs', 'src/labs/standing/feedback.js'].sort());
   for (const [path, expected] of Object.entries(reviewed.files))
     assert.equal(hash(read(path)), expected, path + ' outside reviewed feedback boundary');
 }
@@ -20,9 +20,9 @@ function assertReviewedFeedback(read) {
 export function assertCurrentCompatibility(read = path => fs.readFileSync(path)) {
   assertReviewedFeedback(read);
   const ledger = JSON.parse(read(ROOT + 'build-inputs.json'));
-  // No blanket UI exemption: only exact reviewed feedback and Arena UI/QA.
+  // No blanket UI exemption: only exact reviewed setup, feedback and Arena UI/QA.
   for (const {path, sha256} of ledger.files) {
-    if (!previouslyFrozen.has(path) && !presentation.has(path))
+    if (!previouslyFrozen.has(path) && !reviewedInputs.has(path))
       assert.equal(hash(read(path)), sha256, path + ' current source differs from historical input');
   }
   // Historical package snapshots alone cannot detect an engine upgrade today.
@@ -38,8 +38,8 @@ export function assertCurrentCompatibility(read = path => fs.readFileSync(path))
 
 export function readHistoricalInput(path, read = path => fs.readFileSync(path)) {
   // Existing archive/reader assertions still check the original bytes and hashes.
-  // Guard current UI AND its new imported helper before selecting historical UI.
-  if (presentation.has(path)) {
+  // Guard the current entry points and helpers before selecting historical inputs.
+  if (reviewedInputs.has(path)) {
     assertCurrentCompatibility(read);
     const bytes = read(FROZEN_ROOT + path);
     const ledger = JSON.parse(read(ROOT + 'build-inputs.json'));

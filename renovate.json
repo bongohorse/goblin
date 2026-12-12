@@ -24,7 +24,7 @@
   "packageRules": [
     {
       "matchManagers": ["github-actions"],
-      "groupName": "GitHub Actions and Node"
+      "groupName": "GitHub Actions"
     },
     {
       "matchManagers": ["npm"],
@@ -41,11 +41,7 @@
     },
     {
       "matchDepNames": ["node"],
-      "separateMajorMinor": true
-    },
-    {
-      "matchDepNames": ["node"],
-      "matchUpdateTypes": ["major"],
+      "separateMajorMinor": true,
       "groupName": "Node.js"
     }
   ],

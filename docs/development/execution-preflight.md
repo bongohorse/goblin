@@ -23,7 +23,7 @@ U = Umgebung/Tool, R = Repository/Runner, V = Versuchsplanung. Ungeklärte Ursac
 ## Kurze Vorabprüfung
 
 1. `git status --porcelain=v2`, `git fetch origin`, Issue/PR/Head/Budget prüfen. Nutzerindex erhalten, eigenen Worktree verwenden. Bei fehlender Schreibberechtigung gezielt genehmigten Fetch nutzen. `gh` HTTP401 nicht durch Login/Tokenumbau reparieren; verfügbarer Connector war erfolgreich.
-2. `node --version`: **>=24.21.0 <25**. `npm ci` im Worktree. Auf Windows kann `npm.cmd` die blockierte `npm.ps1` vermeiden, ohne ExecutionPolicy zu ändern. In diesem Auftrag tatsächlich erprobt: vorhandener Node24 mit npm-cli.js, PATH nur im Prozess; globaler npm-Cache meldete EPERM, `npm ci --cache .npm-cache --no-audit --no-fund` im Worktree erfolgreich. Keine globalen Pfade einchecken.
+2. `node --version`: **>=26.15.0 <27**. `npm ci` im Worktree. Auf Windows kann `npm.cmd` die blockierte `npm.ps1` vermeiden, ohne ExecutionPolicy zu ändern. In diesem Auftrag tatsächlich erprobt: vorhandener Node24 mit npm-cli.js, PATH nur im Prozess; globaler npm-Cache meldete EPERM, `npm ci --cache .npm-cache --no-audit --no-fund` im Worktree erfolgreich. Keine globalen Pfade einchecken.
 3. Stepfreie Checks:
 
 ```sh

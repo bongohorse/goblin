@@ -2,13 +2,13 @@
 
 ## Separate from MGD
 
-Use a separate clone, window, profile and Codex conversation. Do not add both repositories to a shared multi-root workspace. Goblin uses npm, Node >=24.21.0 <25, development port 5174 and preview port 4174. An occupied port causes a clear error instead of silently choosing another port. MGD's files and global VS Code settings are not modified by this setup.
+Use a separate clone, window, profile and Codex conversation. Do not add both repositories to a shared multi-root workspace. Goblin uses npm, Node >=26.15.0 <27, development port 5174 and preview port 4174. An occupied port causes a clear error instead of silently choosing another port. MGD's files and global VS Code settings are not modified by this setup.
 
 Create an empty **Goblin** profile using VS Code's Profiles editor. Install the recommended extensions in that profile and associate it with the Goblin folder. Do not copy MGD-specific settings. Profiles separate editor settings/extensions; they do not isolate Git credentials, the Codex account or all user-level MCP settings. Check inherited MCP servers when starting the Goblin session. Use repo-local configuration for Goblin tools and never commit credentials.
 
 ## Windows directly (recommended for agent-controlled GPU browser tests)
 
-Install Git and Node 24.24.0 to match CI. In Windows PowerShell:
+Install Git and Node 26.15.0 to match CI. In Windows PowerShell:
 
 ```powershell
 git clone --recurse-submodules https://github.com/bongohorse/goblin.git
@@ -37,7 +37,7 @@ Open http://localhost:5174/?debug in Edge. Tasks are available under **Terminal 
 
 ## Optional separate devcontainer
 
-With the container engine used for your MGD environment running, install Dev Containers in the Goblin profile and select **Dev Containers: Reopen in Container**. This repo supplies its own container, Node 24.24.0, Git/GitHub CLI and Codex extension. Creation runs `npm ci`; dependencies live in a Goblin-specific Docker volume, separate from native Windows dependencies and from MGD. No MGD volumes, credentials or Codex home directory are mounted.
+With the container engine used for your MGD environment running, install Dev Containers in the Goblin profile and select **Dev Containers: Reopen in Container**. This repo supplies its own container, Node 26.15.0, Git/GitHub CLI and Codex extension. Creation runs `npm ci`; dependencies live in a Goblin-specific Docker volume, separate from native Windows dependencies and from MGD. No MGD volumes, credentials or Codex home directory are mounted.
 
 The development server forwards 5174 to Windows. Start **Goblin: dev** and open the forwarded URL in Windows Edge. F5 is configured to launch the browser on the UI host rather than inside Linux. If a particular container engine/debugger cannot do this, open Edge manually using the Ports panel. A container browser does not establish Windows GPU performance.
 
