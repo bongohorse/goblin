@@ -2,7 +2,8 @@ import R from '@dimforge/rapier3d-compat';
 import { Vector3 } from 'three';
 import { createGoblinRig } from '../goblin-rig.js';
 import { ContactGrab } from '../grab.js';
-import { ease, fallenPose, groundedPose, rise, standing } from './motion.js';
+import { ease, fallenPose, groundedPose, rise, standing, upright } from './motion.js';
+import { Footwork } from './footwork.js';
 
 const dt = 1 / 60;
 const length = v => Math.hypot(v.x, v.y, v.z);
@@ -26,6 +27,7 @@ export class LivingGoblin {
     this.guard = this.taunt = this.recoil = this.lookX = this.lookY = 0;
     this.attention = this.nudged = this.recovery = null;
     this.origin = new Vector3();
+    this.feet = new Footwork(this.origin);
     this.mode = 'standing';
     this.setDynamic(false);
     this.drive(groundedPose(standing(this), this.origin), true);
@@ -68,6 +70,7 @@ export class LivingGoblin {
   releasePose() {
     if (this.mode !== 'dynamic') this.setDynamic(true);
     this.mode = 'dynamic';
+    this.feet.cancel();
     this.recovery = this.nudged = null;
     this.quiet = this.taunt = this.guard = this.recoil = 0;
   }
@@ -83,8 +86,20 @@ export class LivingGoblin {
     body.applyImpulseAtPoint(direction.clone().normalize().multiplyScalar(5.5), point, true);
   }
 
+  notice(target) {
+    if (this.mode === 'standing' && target.near && !this.attention?.near) {
+      this.feet.notice(this.time, target.x);
+    }
+    this.attention = target;
+  }
+
   nudge() {
-    if (this.mode === 'standing' && this.nudged === null) this.nudged = this.time;
+    if (this.mode === 'standing' && this.nudged === null) {
+      this.nudged = this.time;
+      this.wary = Math.max(this.wary, 3.5);
+      this.feet.stopWalking();
+      this.feet.ready = this.time + .62;
+    }
   }
 
   settle() {
@@ -120,16 +135,17 @@ export class LivingGoblin {
     // fresh approach can trigger the same reflex again.
     const threat = active && (this.wary > 6.7 || (target?.near && this.wary > 0));
     this.guard = approach(this.guard, threat ? 1 : 0);
+    const move = active && this.feet.update(this);
     const wave = this.idle % 5.2;
-    const invite = active && !this.wary && !target?.near && this.nudged === null;
+    const invite = active && !move && !this.wary && !target?.near && this.nudged === null;
     this.taunt = approach(this.taunt, invite ? ease((wave - 1.6) / .4) * ease((3.45 - wave) / .4) : 0);
     if (this.nudged !== null) {
       const t = this.time - this.nudged;
       this.recoil = ease(t / .12) * ease((.62 - t) / .5);
       if (t >= .62) this.nudged = null;
     }
+    if (active) return this.drive(upright(this, move));
     const idle = standing(this);
-    if (active) return this.drive(groundedPose(idle, this.origin));
 
     const t = (this.time - this.recovery.start) / 1.65;
     this.drive(groundedPose(rise(this.recovery, t, idle), this.origin, ease((t - .2) / .45)));
@@ -137,6 +153,7 @@ export class LivingGoblin {
       this.mode = 'standing';
       this.recovery = null;
       this.cycles++;
+      this.feet.landed(this.time, this.origin);
       this.wary = 8;
       this.idle = 0;
     }

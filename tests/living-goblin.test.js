@@ -126,3 +126,102 @@ test('interruption inherits motion, held body blocks recovery, release and reset
     assert.ok(vec(part(g, 'head').linvel()).length() < .5);
   }
 });
+
+function waitForMove(g, kind) {
+  for (let i = 0; i < 600 && g.feet.move?.kind !== kind; i++) g.step();
+  assert.equal(g.feet.move?.kind, kind);
+}
+
+function checkWalk(g, kind) {
+  waitForMove(g, kind);
+  const feet = ['footL', 'footR'];
+  const raised = new Set();
+  let last = feet.map(id => pos(g, id));
+  const start = pos(g, 'pelvis');
+  for (let i = 0; i < 180 && g.feet.move; i++) {
+    g.step();
+    grounded(g);
+    const current = feet.map(id => pos(g, id));
+    // Check actual Rapier contact distances and movement, independently
+    // of which leg the controller thinks is supporting the character.
+    const gaps = feet.map(id => g.floor.contactCollider(g.rig.byId.get(id).collider, 1).distance);
+    assert.ok(gaps.some((gap, j) => gap < 1e-5 && current[j].distanceTo(last[j]) < 1e-5));
+    gaps.forEach((gap, j) => { if (gap > .06) raised.add(feet[j]); });
+    assert.ok(Math.abs(pos(g, 'pelvis').x - start.x) < .02);
+    last = current;
+  }
+  assert.equal(g.feet.move, null);
+  assert.equal(raised.size, 2);
+  return pos(g, 'pelvis').z - start.z;
+}
+
+test('curiosity, nudge and renewed approach alternate feet without skating or unbounded drift', t => {
+  const g = create(t);
+  assert.ok(checkWalk(g, 'approach') > .9);
+  tick(g, 240);
+  assert.equal(g.feet.move, null);
+  g.nudge();
+  assert.ok(checkWalk(g, 'retreat') < -1.6);
+  assert.ok(checkWalk(g, 'approach') > 1.6);
+  assert.ok(Math.abs(pos(g, 'pelvis').z - .96) < .001);
+  assert.equal(g.cycles, 0);
+});
+
+test('feint closes a live stride, dodges away once and respects both lateral bounds', t => {
+  const g = create(t);
+  waitForMove(g, 'approach');
+  tick(g, 10);
+  const before = pos(g, 'footL');
+  const feint = x => g.notice({ x, y: 0, near: true });
+  feint(-.7);
+  g.step();
+  assert.ok(pos(g, 'footL').distanceTo(before) < .05);
+  waitForMove(g, 'dodge');
+  assert.ok(pos(g, 'pelvis').z < .3);
+  tick(g, 17);
+  for (const id of ['footL', 'footR']) assert.ok(pos(g, id).y > .18);
+  for (let i = 0; i < 190; i++) { feint(-.7); g.step(); }
+  assert.equal(g.feet.move, null);
+  assert.ok(Math.abs(pos(g, 'pelvis').x - .74) < .001);
+  g.attention = null;
+  feint(-.7);
+  tick(g, 45);
+  assert.equal(g.feet.move, null);
+  for (const x of [0, -.74, -.74]) {
+    g.attention = null;
+    feint(.7);
+    tick(g, 110);
+    assert.ok(Math.abs(pos(g, 'pelvis').x - x) < .001);
+  }
+  g.reset();
+  assert.equal(g.feet.move, null);
+  assert.equal(pos(g, 'pelvis').x, 0);
+});
+
+test('a direct grip wins mid-step and in flight, recovery retreats from the actual fall site', t => {
+  const g = create(t);
+  for (const kind of ['approach', 'dodge']) {
+    g.reset();
+    if (kind === 'dodge') g.notice({ x: .6, y: 0, near: true });
+    waitForMove(g, kind);
+    tick(g, 17);
+    const hit = pickHead(g);
+    const velocity = vec(hit.body.linvel());
+    assert.ok(velocity.length() > .2);
+    assert.ok(g.hold(hit, g.time));
+    assert.equal(g.feet.move, null);
+    assert.ok(velocity.distanceTo(hit.body.linvel()) < 1e-5);
+    assert.ok(g.grab.anchor().distanceTo(hit.point) < 1e-5);
+    tick(g, 65);
+    assert.equal(g.mode, 'dynamic');
+    g.grab.release(g.time);
+    until(g, 'rising');
+    const landed = pos(g, 'pelvis');
+    until(g, 'standing');
+    assert.equal(g.cycles, 1);
+    assert.ok(checkWalk(g, 'retreat') < -.7);
+    const end = pos(g, 'pelvis');
+    assert.ok(Math.abs(end.z - landed.z + .72) < .001);
+    assert.ok(Math.abs(end.x - landed.x) < .001);
+  }
+});
