@@ -25,6 +25,8 @@ Move the mouse around him. His eyes lead and his head follows. Tap a body part o
 
 Try pulling slowly sideways. He steps with the pull and brings his other foot in. Move the same distance quickly and you can catch him mid-step. Lift him by the head and watch his hands reach for your grip. When you let go, he tries to break his fall.
 
+Watch how he gets up after landing on his side. He braces on one hand, plants the opposite boot, then brings the other leg in. A light tap lets him finish. You can grab him again at any point with a firm pull.
+
 This standalone prototype combines assisted poses and get-up with dynamic Rapier falls. The original timed sandbox is still available from **Start game**. See [motion ownership](docs/development/gameplay-first.md#current-implementation). Append `?debug` to the new route for read-only `window.livingDiagnostics()` snapshots.
 
 ## Browser checks

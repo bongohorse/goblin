@@ -107,7 +107,13 @@ async function main() {
       else await page.mouse.up();
       assert.equal((await state()).held, false);
       await page.waitForFunction(() => livingDiagnostics().fallReach > .15);
-      await page.waitForFunction(() => livingDiagnostics().mode === 'rising');
+      const brace = await page.waitForFunction(() => {
+        const { recovery } = livingDiagnostics();
+        return recovery?.progress >= .46 && recovery.progress < .64 && recovery;
+      });
+      const { arm, foot, route } = await brace.jsonValue();
+      assert.ok(['front', 'back', 'left', 'right'].includes(route));
+      assert.equal(foot, arm === 'L' ? 'footR' : 'footL');
       if (!touch) {
         const p = await head();
         await page.mouse.move(p.x, p.y);
@@ -115,6 +121,7 @@ async function main() {
         assert.equal((await state()).touching, true);
         await page.mouse.move(p.x + 120, p.y - 100, { steps: 5 });
         assert.equal((await state()).held, true);
+        assert.equal((await state()).recovery, null);
         assert.equal((await state()).cycles, 0);
         await page.mouse.up();
         assert.equal((await state()).held, false);
@@ -129,7 +136,7 @@ async function main() {
       assert.deepEqual((await state()).pelvis, paused.pelvis);
       await page.locator('#reset').click();
       const clean = await state();
-      for (const key of ['bodies', 'joints', 'textures', 'geometries', 'cycles', 'mode', 'guard', 'movement']) {
+      for (const key of ['bodies', 'joints', 'textures', 'geometries', 'cycles', 'mode', 'guard', 'movement', 'recovery']) {
         assert.equal(clean[key], start[key], key);
       }
       await page.locator('#pause').click();
