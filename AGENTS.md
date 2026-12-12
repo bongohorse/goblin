@@ -67,7 +67,7 @@ Repo-local skills live in `.agents/skills/`.
 - `threejs-resource-lifecycle`: geometry/material/texture/render-target disposal and reset-safe cleanup
 - `threejs-renderer-diagnostics`: renderer.info, draw calls, triangles, GPU-memory proxies and render diagnostics
 
-Project dependency: `three ^0.186.1`. The official `mrdoob/three.js` `dev` branch can be ahead of or differ from the installed release, so agents must verify installed-version API compatibility before implementation.
+Project dependency: `three ^0.187.0`. The official `mrdoob/three.js` `dev` branch can be ahead of or differ from the installed release, so agents must verify installed-version API compatibility before implementation.
 
 ### Three.js graphics
 - `threejs-skill-router`: choose the smallest Three.js skill set for a visual/runtime task
