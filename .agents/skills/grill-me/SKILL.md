@@ -7,7 +7,7 @@ disable-model-invocation: true
 # Grill Me - Goblin
 Use only when unresolved choices materially change implementation.
 
-Ask one small round at a time. Prefer concrete alternatives grounded in the game.
+Resolve facts from the repo and tools first. Group independent decisions into a short round and lead with the recommended option. Defer questions that depend on an earlier answer.
 
 Prioritise:
 - player-visible behaviour

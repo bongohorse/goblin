@@ -37,7 +37,7 @@ Before implementation:
 - Hit sparks, trails, impact bursts, dust, stylised particles -> `threejs-procedural-vfx`
 - Shadow stability, quality or cost -> `threejs-shadow-systems`
 - Bloom, exposure, tone mapping or several post passes -> `threejs-image-pipeline`
-- Visual acceptance, fixed-view comparison or graphics budgets -> `threejs-visual-validation`
+- Visual acceptance, isolated render layers, subpixel flicker, fixed-view comparisons or graphics budgets -> `threejs-visual-validation`
 
 ### WebGPU
 - WebGPU renderer, TSL or node materials -> `threejs-webgpu-tsl`

@@ -32,6 +32,7 @@ When relevant account for:
 - Provide selected, pressed, disabled and focus-visible states where applicable.
 - Do not rely on hover for mobile affordance.
 - Keep DOM UI separate from WebGL post-processing unless there is a strong reason otherwise.
+- Check touch hit areas against the visible canvas after resizing. Route world effects to `../threejs-procedural-vfx/SKILL.md` and keep controls readable throughout the effect.
 
 ## Mobile landscape checks
 

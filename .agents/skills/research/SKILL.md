@@ -11,6 +11,6 @@ Use primary sources first:
 - GitHub Actions/Pages official docs
 - browser platform docs
 
-Verify current APIs/releases instead of relying on memory.
+Check installed APIs and version-matched sources first. Follow `docs/rapier/README.md` for the pinned Rapier reference. Record the exact source revision when a version difference affects the answer. For authorized independent research, supply a fresh context with the bounded question and version constraints.
 
 If findings guide multiple future tasks, save a short dated note under `docs/research/` with source links. Skip repo notes for trivial one-off facts.

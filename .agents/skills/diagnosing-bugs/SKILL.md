@@ -21,7 +21,7 @@ Process:
 3. write 3-5 falsifiable ranked hypotheses
 4. instrument only boundaries that distinguish them
 5. change one variable at a time
-6. add a regression check at the correct seam when possible
+6. add a focused regression check and observe the expected failure. If you deliberately changed a fixture or source to provoke failure, compare it with a pristine copy and verify the intended change actually ran before restoring it
 7. apply the smallest fix
 8. rerun original repro and `npm run build`
 9. remove temporary instrumentation

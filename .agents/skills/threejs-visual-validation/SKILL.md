@@ -14,7 +14,7 @@ A single attractive screenshot is not enough.
 3. Inspect relevant diagnostic modes.
 4. Check near, design and far camera distances.
 5. Check extreme ragdoll poses.
-6. Check motion for shimmer, popping and temporal artifacts.
+6. Check motion for shimmer, popping and temporal artifacts. For flicker, repeat a fixed shot with subpixel camera offsets and isolate shadows, materials and post effects one at a time. Inspect suspect geometry with a single-sided neutral material.
 7. Record frame-time/render-target/object-count evidence for expensive changes.
 8. Check desktop and mobile landscape.
 

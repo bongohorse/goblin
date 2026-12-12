@@ -1,6 +1,6 @@
 ---
 name: threejs-gameplay-systems
-description: Build and tune Beat your Goblin gameplay systems: tools, pointer/touch input, Rapier ragdoll physics, scoring, objectives, rounds, state, game feel and progression hooks.
+description: "Build and tune Beat your Goblin gameplay systems: tools, pointer/touch input, Rapier ragdoll physics, scoring, objectives, rounds, state, game feel and progression hooks."
 ---
 
 # Three.js Gameplay Systems - Goblin
@@ -23,7 +23,7 @@ Every clause must exist in the actual game.
 - Motion/state orchestrator (when scoped) -> exclusive ownership handoffs for assisted/animated/kinematic and ragdoll states
 - Three.js -> visible representation, animation/IK when they do not fight Rapier-owned dynamics
 - UI -> render state + emit intents
-- Audio/VFX -> react to gameplay events
+- Audio/VFX -> consume the same gameplay event. For contact feedback, carry the simulation tick, world point, direction and strength from the authoritative interaction. Check that sustained contact and multiple render frames do not replay one impact.
 
 ## Rapier routing
 
