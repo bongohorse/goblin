@@ -2,8 +2,11 @@
   "reviewed_head": "b3440544520a8792694b177c3637b26906343115",
   "arena_ui_review": "Issue #113 / PR #115 against ffd78071beb613a98dabda908f01e2241176d47f; original ledger and archived measurements unchanged",
   "browser_qa_review": "PR #124 against 5853b99. Browser launch, touch context lifetime, visible pick targets and mouse/touch input scheduling. The original G2 helper matches the archived build ledger.",
-  "scope": "Reviewed feedback integration, #113 English Arena UI and #124 browser QA. No physics equivalence or Standing acceptance.",
+  "setup_review": "PR #126 against c98712c. The setup script calls the Node 26 guard before npm ci. Original setup bytes match the archived ledger.",
+  "scope": "Reviewed feedback integration, #113 English Arena UI, #124 browser QA and #126 Node setup. No physics equivalence or Standing acceptance.",
   "files": {
+    "scripts/setup-dev.sh": "8236a12d455708dc5242f549cd8eb6a99f81afcc6f99a44b21be06730e25e9c4",
+    "scripts/check-node.mjs": "9863400b367305a41cd926d7714a9fd2cc41c5a1ce398d3b996f12ef2fd1bd10",
     "index.html": "df837e38e2a60361497e861d852a5898ab7b32491efff190bcd02c8b0a23effd",
     "src/main.js": "d213fd9ea202d9f3820204cc1556b4141c8be458bb0228036b8e4ee57cec0062",
     "src/rig-debug.js": "fcd1b02c540de2f29065eb7655156612cdb1e0f6f5a51dac77ae7f381ea7ee6f",

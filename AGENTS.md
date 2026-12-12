@@ -6,7 +6,7 @@ Browser game built with Three.js, Rapier 3D and Vite.
 - Repository: `bongohorse/goblin`
 - Main: `main`
 - Live: https://bongohorse.github.io/goblin/
-- Node: >=24.21.0 <25
+- Node: >=26.15.0 <27
 - Package manager: npm; install locked dependencies with `npm ci`
 - Development port: 5174 (strict); preview: 4174
 - VS Code / container setup: `docs/development/vscode.md`

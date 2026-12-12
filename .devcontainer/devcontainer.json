@@ -1,9 +1,9 @@
 {
-  "name": "Goblin \u2014 Node 24 / npm",
+  "name": "Goblin \u2014 Node 26 / npm",
   "image": "mcr.microsoft.com/devcontainers/base:bookworm",
   "features": {
     "ghcr.io/devcontainers/features/node:2": {
-      "version": "24.24.0"
+      "version": "26.15.0"
     },
     "ghcr.io/devcontainers/features/github-cli:1": {}
   },
