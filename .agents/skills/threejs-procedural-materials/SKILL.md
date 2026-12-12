@@ -29,7 +29,8 @@ stable coordinates
 
 - Never use independent random noise for every PBR channel.
 - Respect physical texture scale across differently sized objects.
-- Filter high-frequency procedural bands by distance/footprint.
+- Filter high-frequency procedural bands by distance/footprint. Check mip edges for atlas bleed and specular shimmer while moving the camera.
+- Inspect source map ranges before choosing mask thresholds. Use the same physical feature to drive related colour, roughness and normal variation.
 - Keep shader branches bounded and measurable.
 - Avoid custom ShaderMaterial when MeshStandard/Physical material plus small extensions is enough.
 - Dispose textures/materials that are replaced dynamically.

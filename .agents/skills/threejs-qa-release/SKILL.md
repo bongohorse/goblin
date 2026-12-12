@@ -30,11 +30,11 @@ Select checks matching the change:
 7. Check repeated resets for object/resource growth.
 8. Review bundle/large assets when new runtime assets were added.
 9. Verify GitHub Actions CI.
-10. Verify GitHub Pages deployment and live URL.
+10. For an authorized deployment, verify the deployed revision and live URL. Report local build, CI and live evidence separately.
 
 ## Graphics evidence
 
-When visuals changed, combine this skill with `threejs-visual-validation`.
+Use `../threejs-visual-validation/SKILL.md` for visual changes. Identify the viewport and gameplay states before capture and keep failed cases in the report. Reuse existing browser scripts. For motion changes inspect a short unpaused sequence through approach, contact and recovery. Check feet, joint handoffs and timing of any effects against the contact frame.
 
 ## Audio evidence
 

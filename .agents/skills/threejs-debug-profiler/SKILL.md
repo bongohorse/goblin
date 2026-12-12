@@ -30,6 +30,8 @@ Use `diagnosing-bugs` for hypothesis discipline.
 - reset clears position but not velocity/flags
 - spawned rigid bodies/meshes accumulate forever
 - renderer/material/geometry resources not disposed
+- a black frame after post-processing, invalid HDR values or a pass sampling its own output. Compare the scene alone and isolate the first failing pass
+- rig or clip transitions that introduce a second transform writer
 - shadow-map cost too high for mobile
 - camera near/far or clipping hides the Goblin
 - Vite/Pages asset paths wrong under `/goblin/`

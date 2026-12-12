@@ -7,11 +7,11 @@ The repo-local skills in `.agents/skills/` include adapted material from the fol
 Source:
 https://github.com/mattpocock/skills
 
-The 2026-10-06 workflow update adapts `implement-spec`, `pr`, `retro` and
-`domain-modeling` from tag `v1.3.1`, commit
-`24fe0ef7737efae15c87225755e9f6f5965e4888`.
-Sources: https://github.com/mattpocock/skills/tree/v1.3.1/skills/engineering
-and release notes for v1.3.0/v1.3.1.
+The 2026-12-12 review compared [v1.3.1 with v1.3.2](https://github.com/mattpocock/skills/compare/v1.3.1...v1.3.2)
+at commit `d1478fcb140db0b93c0c8df17bcfd311844749d0`. It adapts the changes
+to review, bug reproduction, implementation, ticket dependencies, research,
+decision questions and handoffs. The earlier `pr`, `retro` and `domain-modeling`
+adaptations retain the [v1.3.1 baseline](https://github.com/mattpocock/skills/tree/v1.3.1/skills/engineering).
 Goblin adaptations preserve research gates, draft PRs, local skill loading,
 meaningful regression checks and user-requested retrospectives/orchestration.
 The `pr` visual-summary concept also credits Dex Horthy / Humanlayer's
@@ -43,6 +43,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE.
 Source:
 https://github.com/scottstts/Threejs-Awesome-Graphics-Agent-Skills
 
+The 2026-12-12 review covers [changes since the October import period](https://github.com/scottstts/Threejs-Awesome-Graphics-Agent-Skills/compare/d1cb23dcce6ea8ee4a60f6159daeb79d4b511dba...9384ecd3073733427b21748eb07d10b288142392).
+Goblin uses the camera scale, mesh winding, material filtering, shadow,
+render-pass and temporal validation guidance relevant to the compact arena.
+
 MIT License
 
 Copyright (c) 2026 Scott Sun
@@ -67,6 +71,10 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE.
 
 Source:
 https://github.com/majidmanzarpour/threejs-game-skills
+
+The 2026-12-12 review covers [changes since the October import period](https://github.com/majidmanzarpour/threejs-game-skills/compare/8286774b22a2566bf894dbc825825c16921866af...def2d5b2525bde4cfc1a4f4be33049f7a09c60c9).
+The local skills adapt sibling discovery, shared gameplay feedback events,
+rendering diagnostics and unpaused motion checks to the existing Goblin tools.
 
 MIT License
 

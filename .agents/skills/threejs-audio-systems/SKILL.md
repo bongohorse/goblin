@@ -1,6 +1,6 @@
 ---
 name: threejs-audio-systems
-description: Design and integrate Beat your Goblin browser audio: event-driven SFX, ambience/music hooks, Web Audio lifecycle, volume groups, pooling, gesture unlock and mobile-safe cleanup.
+description: "Design and integrate Beat your Goblin browser audio: event-driven SFX, ambience/music hooks, Web Audio lifecycle, volume groups, pooling, gesture unlock and mobile-safe cleanup."
 ---
 
 # Three.js Audio Systems - Goblin

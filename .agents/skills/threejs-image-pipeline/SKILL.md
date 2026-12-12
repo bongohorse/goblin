@@ -1,6 +1,6 @@
 ---
 name: threejs-image-pipeline
-description: Own Beat your Goblin final-image rendering: HDR signal, bloom, exposure, tone mapping, grading, output color space and post-process ordering.
+description: "Own Beat your Goblin final-image rendering: HDR signal, bloom, exposure, tone mapping, grading, output color space and post-process ordering."
 ---
 
 # Image Pipeline - Goblin
@@ -20,7 +20,8 @@ HDR scene
 
 ## Rules
 
-- Tone-map once.
+- Identify the pass responsible for tone mapping and output conversion. Apply each once. Check linear HDR values before the transform and display values after it.
+- Track the producer, resolution and lifetime of each depth, normal or history buffer used by a pass. Invalidate history on camera cuts, reset or resize.
 - Keep renderer/output color-space ownership explicit.
 - Do not use exposure to compensate for broken light ratios.
 - Bloom extracts genuinely bright HDR signal; it does not create form.

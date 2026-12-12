@@ -1,6 +1,6 @@
 ---
 name: threejs-camera-direction
-description: Design stable Three.js cameras for Beat your Goblin: subject framing, follow/orbit modes, transitions, resize handling, clipping limits and mobile-safe composition.
+description: "Design stable Three.js cameras for Beat your Goblin: subject framing, follow/orbit modes, transitions, resize handling, clipping limits and mobile-safe composition."
 ---
 
 # Camera Direction - Goblin
@@ -10,7 +10,7 @@ The camera is part of gameplay readability.
 ## Build order
 
 1. Define the Goblin's desired screen occupancy in landscape.
-2. Choose FOV, near/far and target height from subject scale.
+2. Use known subject dimensions, the ground plane and horizon to establish scale, eye height, roll and FOV. Keep the chosen lens stable while checking changes to framing and clipping.
 3. Derive position and look target separately.
 4. Add follow smoothing with frame-rate-independent response.
 5. Add alternate camera modes only with explicit transition ownership.

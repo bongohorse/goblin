@@ -1,6 +1,6 @@
 ---
 name: threejs-procedural-vfx
-description: Author performant Three.js interaction VFX for Beat your Goblin: impact bursts, sparks, dust, trails, screen-readable hit feedback and pooled effect lifetimes.
+description: "Author performant Three.js interaction VFX for Beat your Goblin: impact bursts, sparks, dust, trails, screen-readable hit feedback and pooled effect lifetimes."
 ---
 
 # Procedural VFX - Goblin

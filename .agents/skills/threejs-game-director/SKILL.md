@@ -7,6 +7,8 @@ description: Coordinate end-to-end Beat your Goblin development across gameplay,
 
 Own the complete requested outcome, not just one subsystem.
 
+Resolve sibling skills from the directory of the loaded skill using `../<name>/SKILL.md`. Read references relative to their owning skill. Keep project adaptations together and check availability before referring to external helpers.
+
 ## Route work
 
 - Broad issue/roadmap too large -> `to-tickets`
@@ -15,7 +17,7 @@ Own the complete requested outcome, not just one subsystem.
 - HUD/menus/touch layout -> `threejs-game-ui-designer`
 - Audio behaviour -> `threejs-audio-systems`
 - Runtime or performance defect -> `diagnosing-bugs` + `threejs-debug-profiler`
-- Final validation/deploy -> `threejs-qa-release`
+- Production checks and separately authorized release verification -> `threejs-qa-release`
 - Final diff quality -> `code-review`
 
 ## Project rules
